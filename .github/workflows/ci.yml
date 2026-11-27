@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: gojerzy
+          POSTGRES_PASSWORD: gojerzy
+          POSTGRES_DB: gojerzy_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U gojerzy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://gojerzy:gojerzy@localhost:5432/gojerzy_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Formatting
+        run: npm run format:check
+      - name: Type check
+        run: npm run typecheck
+      - name: Tests (API against PostgreSQL, frontend units)
+        run: npm test
+      - name: Production build
+        run: npm run build
+        env:
+          VITE_SITE_URL: https://www.gojerzy.com
+      - name: Check secrets are not committed
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$'; then echo "A .env file is committed"; exit 1; fi

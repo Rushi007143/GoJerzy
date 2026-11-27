@@ -1,0 +1,26 @@
+{
+  "name": "gojerzy",
+  "private": true,
+  "description": "gojerzy — private rides, airport transfers and tours in New Jersey & New York",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w frontend",
+    "dev:api": "npm run dev -w backend",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "test": "npm run test -w backend && npm run test -w frontend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "admin:create": "npm run admin:create -w backend --",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
+  }
+}

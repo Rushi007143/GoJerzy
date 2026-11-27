@@ -1,0 +1,193 @@
+@import '@fontsource-variable/overpass';
+@import 'tailwindcss';
+
+/*
+ * gojerzy design tokens
+ * Palette: Turnpike navy, Hudson sky, sunset orange, pavement grey.
+ * Type: Overpass — open-source lettering modeled on US highway signage.
+ * Primary buttons are orange with navy text (like road work signs): white text
+ * on this orange fails WCAG contrast, navy passes at 5.4:1.
+ */
+@theme {
+  --font-sans: 'Overpass Variable', 'Overpass', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-navy-950: #081830;
+  --color-navy-900: #0e2240;
+  --color-navy-800: #17305a;
+  --color-navy-700: #234273;
+  --color-navy-600: #35588f;
+
+  --color-sky-50: #f1f8fd;
+  --color-sky-100: #e3f2fc;
+  --color-sky-200: #c4e3f7;
+  --color-sky-400: #7cc4ec;
+  --color-sky-500: #5bb4e5;
+  --color-sky-700: #1f6f9e;
+
+  --color-sunset-300: #f8a56c;
+  --color-sunset-400: #f58b43;
+  --color-sunset-500: #f2711c;
+  --color-sunset-600: #d95c0b;
+
+  --color-pavement: #f3f5f8;
+  --color-line: #dce3ec;
+  --color-ink: #0e2240;
+  --color-ink-soft: #4a5b74;
+  --color-ink-faint: #6b7a90;
+
+  --color-whatsapp: #128c7e;
+  --color-success: #1d7a4f;
+  --color-danger: #b42318;
+
+  /* Modular type scale (ratio ~1.25 on a 17px body) */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.5625rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 1.9375rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 2.4375rem;
+  --text-3xl--line-height: 1.08;
+  --text-4xl: 3.0625rem;
+  --text-4xl--line-height: 1.02;
+  --text-5xl: 3.8125rem;
+  --text-5xl--line-height: 0.98;
+  --text-6xl: 4.75rem;
+  --text-6xl--line-height: 0.95;
+
+  --radius-sign: 0.375rem;
+  --radius-card: 1rem;
+  --radius-media: 1.25rem;
+
+  --shadow-lift: 0 18px 40px -18px rgb(8 24 48 / 0.45);
+  --shadow-card: 0 1px 2px rgb(8 24 48 / 0.06), 0 8px 24px -12px rgb(8 24 48 / 0.18);
+
+  --animate-route-draw: route-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) 0.35s both;
+  --animate-pin-drop: pin-drop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 1.55s both;
+
+  @keyframes route-draw {
+    from {
+      stroke-dashoffset: var(--route-length, 400);
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes pin-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+  }
+  body {
+    @apply bg-white font-sans text-base text-ink antialiased;
+    font-feature-settings: 'kern', 'liga';
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-extrabold text-balance text-navy-900;
+    letter-spacing: -0.022em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-sky-200);
+    color: var(--color-navy-950);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-sunset-500);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+  [type='date']::-webkit-calendar-picker-indicator,
+  [type='time']::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.7;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-[76rem] px-5 sm:px-8;
+  }
+  .prose-gj {
+    @apply max-w-[66ch] text-ink-soft;
+  }
+  .prose-gj p + p {
+    @apply mt-4;
+  }
+
+  /* Highway-style "service sign": navy plate with an inset white rule */
+  .road-sign {
+    @apply inline-flex items-center gap-1.5 rounded-[var(--radius-sign)] bg-navy-900 px-2.5 py-1 text-xs font-bold text-white;
+    box-shadow:
+      inset 0 0 0 2px var(--color-navy-900),
+      inset 0 0 0 3.5px rgb(255 255 255 / 0.9);
+    padding-inline: 0.7rem;
+    padding-block: 0.38rem 0.3rem;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-bold text-navy-900;
+  }
+  .field-input {
+    @apply block w-full rounded-[10px] border border-line bg-white px-3.5 py-3 text-base text-ink placeholder:text-ink-faint transition-colors;
+    min-height: 3rem;
+  }
+  .field-input:hover {
+    @apply border-navy-600/40;
+  }
+  .field-input:focus {
+    @apply border-navy-700 outline-none;
+    box-shadow: 0 0 0 3px rgb(91 180 229 / 0.35);
+  }
+  .field-input[aria-invalid='true'] {
+    @apply border-danger;
+  }
+  .field-error {
+    @apply mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-danger;
+  }
+  .field-hint {
+    @apply mt-1.5 text-sm text-ink-faint;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
