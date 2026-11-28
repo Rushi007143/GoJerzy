@@ -26,3 +26,7 @@ Thumbs.db
 # Local tooling
 .vercel
 .netlify
+
+# Admin photo uploads (stored on the server, not in git)
+backend/uploads/
+uploads/

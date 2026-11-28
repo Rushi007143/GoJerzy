@@ -1,56 +1,98 @@
-import { CircleAlert, CircleCheck, Info, LoaderCircle, Mail, MessageCircle, Phone, Send } from 'lucide-react'
+import { CircleAlert, Info, LoaderCircle, Mail, MessageCircle, Phone, Plus, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { vehicles } from '../config/vehicles'
-import { getDestination } from '../content/destinations'
-import { serviceTypes, type ServiceType } from '../content/services'
+import { Link, useSearchParams } from 'react-router-dom'
+import { regionLabels, regionOrder } from '../content/destinations'
+import { interests as interestList } from '../content/interests'
 import { AddressInput } from '../components/booking/AddressInput'
+import { AvailabilityNotice } from '../components/booking/AvailabilityNotice'
 import { BookingSummary } from '../components/booking/BookingSummary'
 import { Counter } from '../components/booking/Counter'
+import { ChoiceChips, DateTimeField, Honeypot, TextArea, TextField } from '../components/booking/Fields'
+import { RequestConfirmation } from '../components/booking/RequestConfirmation'
 import { Stepper, bookingSteps } from '../components/booking/Stepper'
-import { EndPin, RouteConnector, StartDot } from '../components/brand/RouteLine'
-import { VehicleArt } from '../components/brand/VehicleArt'
-import { Button, ButtonAnchor, ButtonLink } from '../components/ui/Button'
+import { Button, ButtonAnchor } from '../components/ui/Button'
 import { useSiteSettings } from '../hooks/SiteSettings'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useSessionState } from '../hooks/useSessionState'
 import { apiEnabled, ApiError, createBooking, type BookingCreated } from '../lib/api'
 import {
+  airportDirectionLabels,
+  airportNames,
+  bookingTypes,
   emptyBooking,
+  isMultiDayType,
+  isRideType,
   LIMITS,
   nowInNewYork,
+  paceLabels,
+  primaryBookingTypes,
   validateAll,
   validateStep,
+  type AirportCode,
+  type AirportDirection,
   type BookingDraft,
   type BookingErrors,
   type BookingStep,
-  type VehiclePreference,
+  type BookingType,
+  type Interest,
+  type TravelPace,
 } from '../lib/booking'
 import { cn } from '../lib/cn'
 import { formatPhoneDisplay, telHref } from '../lib/phone'
 import { buildWhatsAppBookingMessage, whatsappLink } from '../lib/whatsapp'
 
-const STORAGE_KEY = 'gojerzy.booking.v1'
+const STORAGE_KEY = 'gojerzy.booking.v2'
 
 const fieldStep: Record<string, number> = {
-  serviceType: 1,
+  bookingType: 1,
   tourSlug: 1,
+  experienceSlug: 1,
   tripType: 1,
+  durationType: 1,
+  tripDays: 1,
   pickupAddress: 1,
   dropoffAddress: 1,
+  additionalStops: 1,
   pickupDate: 1,
   pickupTime: 1,
   returnDate: 1,
   returnTime: 1,
+  airportCode: 1,
+  airportDirection: 1,
   flightNumber: 1,
+  destinations: 1,
+  itinerary: 1,
   adults: 2,
   children: 2,
   luggage: 2,
-  vehiclePreference: 2,
+  interests: 2,
+  travelPace: 2,
+  budget: 2,
+  accommodation: 2,
   fullName: 3,
   email: 3,
   phone: 3,
   notes: 3,
+}
+
+/** v1 links used ?service=…; map them onto the new booking types. */
+const LEGACY_SERVICE: Record<string, BookingType> = {
+  airport: 'airport_transfer',
+  local: 'local_ride',
+  intercity: 'point_to_point',
+  family_group: 'day_trip',
+  private_tour: 'day_trip',
+  hourly: 'day_trip',
+  corporate_event: 'point_to_point',
+}
+
+function airportPrefill(code: AirportCode, direction: AirportDirection | ''): Partial<BookingDraft> {
+  return {
+    airportCode: code,
+    airportDirection: direction,
+    ...(direction === 'pickup' ? { pickupAddress: airportNames[code], pickupPlaceId: '' } : {}),
+    ...(direction === 'dropoff' ? { dropoffAddress: airportNames[code], dropoffPlaceId: '' } : {}),
+  }
 }
 
 type SubmitState = { state: 'idle' } | { state: 'sending' } | { state: 'error'; message: string }
@@ -58,32 +100,46 @@ type SubmitState = { state: 'idle' } | { state: 'sending' } | { state: 'error'; 
 export default function BookPage() {
   usePageMeta()
   const [params, setParams] = useSearchParams()
+  const { contact, destinations, experiences } = useSiteSettings()
   const [draft, setDraft] = useSessionState<BookingDraft>(STORAGE_KEY, () => ({ ...emptyBooking }))
   const [step, setStep] = useState(1)
   const [maxReached, setMaxReached] = useState(1)
   const [errors, setErrors] = useState<BookingErrors>({})
   const [submit, setSubmit] = useState<SubmitState>({ state: 'idle' })
-  const [confirmation, setConfirmation] = useState<{ booking: BookingDraft; result: BookingCreated } | null>(null)
+  const [confirmation, setConfirmation] = useState<{ booking: BookingDraft; result: BookingCreated; experienceName?: string } | null>(null)
   const [honeypot, setHoneypot] = useState('')
   const headingRef = useRef<HTMLHeadingElement>(null)
   const firstRender = useRef(true)
 
-  // Prefill from links such as /book?service=airport&dropoff=JFK or the homepage quick form.
+  // Prefill from links such as /book?type=two_day&tour=cape-may, /book?experience=…, or v1 /book?service=airport.
   useEffect(() => {
     if (params.size === 0) return
-    const service = params.get('service')
+    const type = (params.get('type') as BookingType | null) ?? LEGACY_SERVICE[params.get('service') ?? ''] ?? null
     const tour = params.get('tour')
-    const vehicle = params.get('vehicle')
-    setDraft((d) => ({
-      ...d,
-      ...(service && service in serviceTypes ? { serviceType: service as ServiceType } : {}),
-      ...(tour && getDestination(tour) ? { tourSlug: tour } : service && service !== 'private_tour' ? { tourSlug: '' } : {}),
-      ...(params.get('pickup') ? { pickupAddress: params.get('pickup')!, pickupPlaceId: params.get('pickupPlace') ?? '' } : {}),
-      ...(params.get('dropoff') ? { dropoffAddress: params.get('dropoff')!, dropoffPlaceId: params.get('dropoffPlace') ?? '' } : {}),
-      ...(params.get('date') ? { pickupDate: params.get('date')! } : {}),
-      ...(params.get('time') ? { pickupTime: params.get('time')! } : {}),
-      ...(vehicle && vehicles.some((v) => v.id === vehicle) ? { vehiclePreference: vehicle as VehiclePreference } : {}),
-    }))
+    const exp = experiences.find((e) => e.slug === params.get('experience'))
+    const airport = (Object.keys(airportNames) as AirportCode[]).find((c) => c === params.get('airport'))
+    const direction = (['pickup', 'dropoff'] as AirportDirection[]).find((x) => x === params.get('direction')) ?? ''
+    setDraft((d) => {
+      const bookingType: BookingType = exp?.bookingType ?? (type && type in bookingTypes ? type : d.bookingType)
+      const ride = isRideType(bookingType)
+      return {
+        ...d,
+        bookingType,
+        experienceSlug: exp?.slug ?? (ride ? '' : d.experienceSlug),
+        durationType: exp?.durationType ?? d.durationType,
+        tourSlug: tour && destinations.some((x) => x.slug === tour) && !ride ? tour : ride ? '' : d.tourSlug,
+        destinations: exp
+          ? [...new Set(exp.days.flatMap((day) => day.stops.map((s) => s.destinationSlug)).filter((s): s is string => Boolean(s)))]
+          : tour && !ride && !d.destinations.includes(tour)
+            ? [...d.destinations, tour]
+            : d.destinations,
+        ...(params.get('pickup') ? { pickupAddress: params.get('pickup')!, pickupPlaceId: params.get('pickupPlace') ?? '' } : {}),
+        ...(params.get('dropoff') ? { dropoffAddress: params.get('dropoff')!, dropoffPlaceId: params.get('dropoffPlace') ?? '' } : {}),
+        ...(params.get('date') ? { pickupDate: params.get('date')! } : {}),
+        ...(params.get('time') ? { pickupTime: params.get('time')! } : {}),
+        ...(airport ? airportPrefill(airport, direction) : {}),
+      }
+    })
     setParams({}, { replace: true })
   }, [])
 
@@ -120,12 +176,48 @@ export default function BookPage() {
     }
     goTo(step + 1)
   }
-
   const back = () => goTo(Math.max(1, step - 1))
 
-  const tour = draft.tourSlug ? getDestination(draft.tourSlug) : undefined
-  const { contact } = useSiteSettings()
-  const waMessage = buildWhatsAppBookingMessage(draft, { tourName: tour?.name })
+  const experience = experiences.find((e) => e.slug === draft.experienceSlug)
+  const names = Object.fromEntries(destinations.map((d) => [d.slug, d.name]))
+  const waMessage = buildWhatsAppBookingMessage(draft, { destinationNames: names, experienceName: experience?.name })
+  const ride = isRideType(draft.bookingType)
+
+  const setType = (t: BookingType) => {
+    setDraft((d) => {
+      const nowRide = isRideType(t)
+      const wasAirport = d.bookingType === 'airport_transfer'
+      return {
+        ...d,
+        bookingType: t,
+        experienceSlug: nowRide ? '' : d.experienceSlug,
+        // Airport addresses filled in automatically shouldn't leak into other trip types.
+        ...(wasAirport && t !== 'airport_transfer'
+          ? {
+              pickupAddress: Object.values(airportNames).includes(d.pickupAddress) ? '' : d.pickupAddress,
+              dropoffAddress: Object.values(airportNames).includes(d.dropoffAddress) ? '' : d.dropoffAddress,
+            }
+          : {}),
+      }
+    })
+    setErrors({})
+  }
+
+  const setAirport = (code: AirportCode | '', direction: AirportDirection | '') => {
+    setDraft((d) => {
+      const name = code ? airportNames[code] : ''
+      const isAirportName = (v: string) => Object.values(airportNames).includes(v)
+      return {
+        ...d,
+        airportCode: code,
+        airportDirection: direction,
+        pickupAddress: direction === 'pickup' ? name : isAirportName(d.pickupAddress) ? '' : d.pickupAddress,
+        dropoffAddress: direction === 'dropoff' ? name : isAirportName(d.dropoffAddress) ? '' : d.dropoffAddress,
+        sightseeingAfterPickup: direction === 'pickup' ? d.sightseeingAfterPickup : false,
+      }
+    })
+    setErrors((e) => ({ ...e, airportCode: undefined, airportDirection: undefined }))
+  }
 
   const sendRequest = async () => {
     const found = validateAll(draft)
@@ -137,7 +229,7 @@ export default function BookPage() {
     setSubmit({ state: 'sending' })
     try {
       const result = await createBooking(draft, honeypot)
-      setConfirmation({ booking: draft, result })
+      setConfirmation({ booking: draft, result, experienceName: experience?.name })
       setDraft({ ...emptyBooking })
       setStep(1)
       setMaxReached(1)
@@ -152,19 +244,29 @@ export default function BookPage() {
   }
 
   if (confirmation) {
-    return <Confirmation data={confirmation} headingRef={headingRef} onReset={() => setConfirmation(null)} />
+    return (
+      <RequestConfirmation
+        booking={confirmation.booking}
+        result={confirmation.result}
+        experienceName={confirmation.experienceName}
+        headingRef={headingRef}
+        resetLabel="Make another request"
+        onReset={() => setConfirmation(null)}
+      />
+    )
   }
 
   const today = nowInNewYork().date
   const errorCount = Object.values(errors).filter(Boolean).length
+  const typeOptions = primaryBookingTypes.includes(draft.bookingType) ? primaryBookingTypes : [...primaryBookingTypes, draft.bookingType]
 
   return (
     <>
-      <header className="bg-navy-900 pb-24 pt-28 text-white sm:pt-36">
+      <header className="bg-navy-900 pt-28 pb-24 text-white sm:pt-36">
         <div className="container-page">
-          <h1 className="text-4xl text-white sm:text-5xl">Book your ride</h1>
+          <h1 className="text-4xl text-white sm:text-5xl">Book a Private SUV Experience</h1>
           <p className="mt-3 max-w-2xl text-lg text-sky-100/90">
-            Tell us about your trip. We’ll check availability and confirm your fare and pickup details with you.
+            Choose your trip, tell us the details, and we’ll check the SUV’s schedule and confirm the price with you. Nothing is booked until we confirm it.
           </p>
         </div>
       </header>
@@ -182,7 +284,11 @@ export default function BookPage() {
             className="mt-10"
           >
             <h2 ref={headingRef} tabIndex={-1} className="text-2xl outline-none sm:text-3xl">
-              {['Where and when?', 'Who’s traveling?', 'How can we reach you?', 'Check your request', 'Send your request'][step - 1]}
+              {
+                [ride ? 'Where and when?' : 'What kind of trip?', 'Who’s traveling?', 'How can we reach you?', 'Check your request', 'Send your request'][
+                  step - 1
+                ]
+              }
             </h2>
             <p className="sr-only">
               Step {step} of {bookingSteps.length}
@@ -196,87 +302,177 @@ export default function BookPage() {
             )}
 
             {step === 1 && (
-              <div className="mt-6 space-y-6">
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="bk-serviceType" className="field-label">
-                      Type of ride
-                    </label>
-                    <select
-                      id="bk-serviceType"
-                      value={draft.serviceType}
-                      onChange={(e) => {
-                        const v = e.target.value as ServiceType
-                        setDraft((d) => ({ ...d, serviceType: v, tourSlug: v === 'private_tour' ? d.tourSlug : '' }))
-                      }}
-                      className="field-input"
-                    >
-                      {Object.entries(serviceTypes).map(([k, label]) => (
-                        <option key={k} value={k}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                    {tour && <p className="field-hint">Tour: {tour.name}</p>}
-                  </div>
-                  <fieldset>
-                    <legend className="field-label">Trip</legend>
-                    <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-pavement p-1">
-                      {(['one_way', 'round_trip'] as const).map((t) => (
+              <div className="mt-6 space-y-7">
+                <fieldset>
+                  <legend className="field-label">Choose your booking</legend>
+                  <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                    {typeOptions.map((t) => {
+                      const on = draft.bookingType === t
+                      return (
                         <label
                           key={t}
                           className={cn(
-                            'flex h-[2.6rem] cursor-pointer items-center justify-center rounded-[9px] text-sm font-extrabold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-sunset-500',
-                            draft.tripType === t ? 'bg-white text-navy-900 shadow-card' : 'text-ink-soft hover:text-navy-900',
+                            'flex cursor-pointer flex-col rounded-xl p-4 ring-2 transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-500',
+                            on ? 'bg-sky-50 ring-navy-900' : 'ring-line hover:ring-navy-600/40',
                           )}
                         >
                           <input
                             type="radio"
-                            name="tripType"
-                            value={t}
-                            checked={draft.tripType === t}
-                            onChange={() => update('tripType', t)}
+                            name="bookingType"
+                            id={on ? 'bk-bookingType' : undefined}
                             className="sr-only"
+                            checked={on}
+                            onChange={() => setType(t)}
                           />
-                          {t === 'one_way' ? 'One way' : 'Round trip'}
+                          <span className="font-extrabold">{bookingTypes[t].label}</span>
+                          <span className="text-sm text-ink-soft">{bookingTypes[t].description}</span>
                         </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                </div>
-
-                <div className="grid grid-cols-[1.25rem_1fr] gap-x-3">
-                  <div className="flex flex-col items-center pt-[2.7rem]">
-                    <StartDot />
-                    <RouteConnector className="h-[5.1rem]" />
-                    <EndPin />
+                      )
+                    })}
                   </div>
-                  <div className="space-y-4">
+                  <p className="mt-2 text-sm text-ink-soft">
+                    Just a quick ride around town?{' '}
+                    <Link to="/local-rides" className="font-bold text-navy-900 underline decoration-sunset-500 decoration-2 underline-offset-4">
+                      Request a local ride
+                    </Link>
+                    . Want to plan stop by stop?{' '}
+                    <Link to="/plan-your-trip" className="font-bold text-navy-900 underline decoration-sunset-500 decoration-2 underline-offset-4">
+                      Use the trip planner
+                    </Link>
+                    .
+                  </p>
+                </fieldset>
+
+                {experience && !ride && (
+                  <div className="flex items-start justify-between gap-3 rounded-xl bg-pavement px-4 py-3">
+                    <p>
+                      <span className="text-sm text-ink-soft">Experience</span>
+                      <br />
+                      <strong>{experience.name}</strong> · {experience.lengthLabel}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => update('experienceSlug', '')}
+                      className="rounded-full p-2 hover:bg-white"
+                      aria-label="Remove the experience"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
+                {draft.bookingType === 'airport_transfer' && (
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="bk-airportCode" className="field-label">
+                        Airport
+                      </label>
+                      <select
+                        id="bk-airportCode"
+                        className="field-input"
+                        value={draft.airportCode}
+                        onChange={(e) => setAirport(e.target.value as AirportCode | '', draft.airportDirection)}
+                        aria-invalid={errors.airportCode ? true : undefined}
+                      >
+                        <option value="">Choose an airport…</option>
+                        {(Object.keys(airportNames) as AirportCode[]).map((c) => (
+                          <option key={c} value={c}>
+                            {airportNames[c]}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.airportCode && <p className="field-error">{errors.airportCode}</p>}
+                    </div>
+                    <ChoiceChips
+                      legend="Pickup or drop-off?"
+                      name="bk-airportDirection"
+                      options={(Object.keys(airportDirectionLabels) as AirportDirection[]).map((id) => ({ id, label: airportDirectionLabels[id] }))}
+                      value={draft.airportDirection}
+                      onChange={(v) => setAirport(draft.airportCode, v as AirportDirection)}
+                      error={errors.airportDirection}
+                    />
+                  </div>
+                )}
+
+                {ride ? (
+                  <div className="grid gap-5">
+                    {!(draft.bookingType === 'airport_transfer' && draft.airportDirection === 'pickup') && (
+                      <AddressInput
+                        id="bk-pickupAddress"
+                        label="Pickup address"
+                        placeholder="Address, hotel or station"
+                        value={draft.pickupAddress}
+                        onChange={(a, id) => setDraft((d) => ({ ...d, pickupAddress: a, pickupPlaceId: id }))}
+                        error={errors.pickupAddress}
+                        required
+                      />
+                    )}
+                    {!(draft.bookingType === 'airport_transfer' && draft.airportDirection === 'dropoff') && (
+                      <AddressInput
+                        id="bk-dropoffAddress"
+                        label={draft.bookingType === 'airport_transfer' ? 'Destination address' : 'Drop-off address'}
+                        placeholder="Where to?"
+                        value={draft.dropoffAddress}
+                        onChange={(a, id) => setDraft((d) => ({ ...d, dropoffAddress: a, dropoffPlaceId: id }))}
+                        error={errors.dropoffAddress}
+                        required
+                      />
+                    )}
+                    {draft.bookingType !== 'airport_transfer' && (
+                      <StopsEditor stops={draft.additionalStops} onChange={(v) => update('additionalStops', v)} error={errors.additionalStops} />
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid gap-5">
                     <AddressInput
                       id="bk-pickupAddress"
-                      label="Pickup address"
-                      placeholder="Street address, hotel or airport"
+                      label="Starting location"
+                      placeholder="Hotel, home or airport"
                       value={draft.pickupAddress}
-                      onChange={(v, id) => setDraft((d) => ({ ...d, pickupAddress: v, pickupPlaceId: id }))}
+                      onChange={(a, id) => setDraft((d) => ({ ...d, pickupAddress: a, pickupPlaceId: id }))}
                       error={errors.pickupAddress}
+                      hint="We pick you up here and bring you back at the end."
                       required
                     />
-                    <AddressInput
-                      id="bk-dropoffAddress"
-                      label="Destination address"
-                      placeholder="Where are you going?"
-                      value={draft.dropoffAddress}
-                      onChange={(v, id) => setDraft((d) => ({ ...d, dropoffAddress: v, dropoffPlaceId: id }))}
-                      error={errors.dropoffAddress}
-                      required
+                    {draft.bookingType === 'day_trip' && (
+                      <ChoiceChips
+                        legend="How long?"
+                        name="bk-durationType"
+                        options={[
+                          { id: 'half_day', label: 'Half day' },
+                          { id: 'full_day', label: 'Full day' },
+                        ]}
+                        value={draft.durationType}
+                        onChange={(v) => update('durationType', v as BookingDraft['durationType'])}
+                      />
+                    )}
+                    {draft.bookingType === 'multi_day' && (
+                      <div className="max-w-xs">
+                        <Counter
+                          id="bk-tripDays"
+                          label="Number of days"
+                          value={draft.tripDays}
+                          min={2}
+                          max={21}
+                          onChange={(n) => update('tripDays', n)}
+                          error={errors.tripDays}
+                        />
+                      </div>
+                    )}
+                    <DestinationChooser selected={draft.destinations} onChange={(v) => update('destinations', v)} />
+                    <StopsEditor
+                      stops={draft.additionalStops}
+                      onChange={(v) => update('additionalStops', v)}
+                      error={errors.additionalStops}
+                      label="Other stops you’d like"
                     />
                   </div>
-                </div>
+                )}
 
                 <div className="grid gap-5 sm:grid-cols-2">
                   <DateTimeField
                     id="bk-pickupDate"
-                    label="Pickup date"
+                    label={ride ? 'Pickup date' : isMultiDayType(draft.bookingType) ? 'First travel date' : 'Travel date'}
                     type="date"
                     min={today}
                     value={draft.pickupDate}
@@ -285,73 +481,102 @@ export default function BookPage() {
                   />
                   <DateTimeField
                     id="bk-pickupTime"
-                    label="Pickup time"
+                    label={draft.bookingType === 'airport_transfer' && draft.airportDirection === 'pickup' ? 'Flight arrival time' : 'Pickup time'}
                     type="time"
                     value={draft.pickupTime}
                     onChange={(v) => update('pickupTime', v)}
                     error={errors.pickupTime}
                   />
                 </div>
+                <AvailabilityNotice date={draft.pickupDate} time={draft.pickupTime} />
 
-                {draft.tripType === 'round_trip' && (
-                  <div className="grid gap-5 rounded-[var(--radius-card)] bg-pavement p-4 sm:grid-cols-2 sm:p-5">
-                    <DateTimeField
-                      id="bk-returnDate"
-                      label="Return date"
-                      type="date"
-                      min={draft.pickupDate || today}
-                      value={draft.returnDate}
-                      onChange={(v) => update('returnDate', v)}
-                      error={errors.returnDate}
+                {(draft.bookingType === 'point_to_point' || draft.bookingType === 'local_ride') && (
+                  <div className="space-y-4">
+                    <ChoiceChips
+                      legend="Trip"
+                      name="bk-tripType"
+                      options={[
+                        { id: 'one_way', label: 'One way' },
+                        { id: 'round_trip', label: 'Round trip' },
+                      ]}
+                      value={draft.tripType}
+                      onChange={(v) => update('tripType', v as BookingDraft['tripType'])}
                     />
-                    <DateTimeField
-                      id="bk-returnTime"
-                      label="Return pickup time"
-                      type="time"
-                      value={draft.returnTime}
-                      onChange={(v) => update('returnTime', v)}
-                      error={errors.returnTime}
-                    />
-                  </div>
-                )}
-
-                {draft.serviceType === 'airport' && (
-                  <div className="sm:w-1/2 sm:pr-2.5">
-                    <label htmlFor="bk-flightNumber" className="field-label">
-                      Flight number <span className="font-normal text-ink-faint">(optional)</span>
-                    </label>
-                    <input
-                      id="bk-flightNumber"
-                      value={draft.flightNumber}
-                      onChange={(e) => update('flightNumber', e.target.value.toUpperCase())}
-                      placeholder="e.g. UA 1234"
-                      autoComplete="off"
-                      aria-invalid={errors.flightNumber ? true : undefined}
-                      aria-describedby={errors.flightNumber ? 'bk-flightNumber-error' : 'bk-flightNumber-hint'}
-                      className="field-input"
-                    />
-                    {errors.flightNumber ? (
-                      <p id="bk-flightNumber-error" className="field-error">
-                        {errors.flightNumber}
-                      </p>
-                    ) : (
-                      <p id="bk-flightNumber-hint" className="field-hint">
-                        Helps us plan an airport pickup around your arrival.
-                      </p>
+                    {draft.tripType === 'round_trip' && (
+                      <div className="grid gap-5 sm:grid-cols-2">
+                        <DateTimeField
+                          id="bk-returnDate"
+                          label="Return date"
+                          type="date"
+                          min={draft.pickupDate || today}
+                          value={draft.returnDate}
+                          onChange={(v) => update('returnDate', v)}
+                          error={errors.returnDate}
+                        />
+                        <DateTimeField
+                          id="bk-returnTime"
+                          label="Return time"
+                          type="time"
+                          value={draft.returnTime}
+                          onChange={(v) => update('returnTime', v)}
+                          error={errors.returnTime}
+                        />
+                      </div>
                     )}
                   </div>
                 )}
 
-                <p className="flex gap-2 text-sm text-ink-soft">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
-                  All dates and times are New York / New Jersey local time (ET).
-                </p>
+                {draft.bookingType === 'airport_transfer' && (
+                  <div className="grid gap-5">
+                    <TextField
+                      id="bk-flightNumber"
+                      label="Flight number"
+                      optional
+                      value={draft.flightNumber}
+                      onChange={(v) => update('flightNumber', v)}
+                      error={errors.flightNumber}
+                      hint="Helps us plan the pickup. We don’t track flights automatically — let us know about delays."
+                      placeholder="UA 1234"
+                    />
+                    {draft.airportDirection === 'pickup' && (
+                      <label className="flex cursor-pointer items-start gap-3 rounded-xl p-4 ring-1 ring-line">
+                        <input
+                          type="checkbox"
+                          className="mt-1 h-5 w-5 accent-navy-900"
+                          checked={draft.sightseeingAfterPickup}
+                          onChange={(e) => update('sightseeingAfterPickup', e.target.checked)}
+                        />
+                        <span>
+                          <span className="font-extrabold">Add sightseeing after pickup</span>
+                          <span className="block text-sm text-ink-soft">
+                            See a few sights on the way from the airport, when the schedule allows. We’ll plan it with you.
+                          </span>
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {isMultiDayType(draft.bookingType) && (
+                  <div className="flex gap-3 rounded-[var(--radius-card)] bg-sky-50 p-5 text-sm text-navy-900 ring-1 ring-sky-200">
+                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" aria-hidden="true" />
+                    <div className="space-y-1.5">
+                      <p className="font-extrabold">How multi-day trips work</p>
+                      <p>
+                        The same SUV and driver-host stay with you. Your driver keeps reasonable daily hours and rests overnight — we don’t offer unlimited
+                        driving.
+                      </p>
+                      <p>The driver’s overnight arrangements are agreed with you. Your accommodation is arranged by you unless we agree otherwise.</p>
+                      <p>Parking, tolls, attraction tickets and meals are listed separately. Final pricing and inclusions are confirmed individually.</p>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             {step === 2 && (
-              <div className="mt-6 space-y-6">
-                <div className="grid gap-3 sm:grid-cols-3">
+              <div className="mt-6 space-y-7">
+                <div className="grid gap-x-8 sm:grid-cols-2">
                   <Counter
                     id="bk-adults"
                     label="Adults"
@@ -366,117 +591,115 @@ export default function BookPage() {
                     label="Children"
                     hint="Under 12"
                     value={draft.children}
-                    min={LIMITS.children[0]}
+                    min={0}
                     max={LIMITS.children[1]}
                     onChange={(n) => update('children', n)}
                     error={errors.children}
                   />
                   <Counter
                     id="bk-luggage"
-                    label="Bags"
-                    hint="Suitcases & large bags"
+                    label="Luggage"
+                    hint="Suitcases and large bags"
                     value={draft.luggage}
-                    min={LIMITS.luggage[0]}
+                    min={0}
                     max={LIMITS.luggage[1]}
                     onChange={(n) => update('luggage', n)}
                     error={errors.luggage}
                   />
                 </div>
-                <fieldset>
-                  <legend className="field-label">Vehicle preference</legend>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {[...vehicles.map((v) => ({ id: v.id as VehiclePreference, name: v.name })), { id: 'no_preference' as const, name: 'No preference' }].map(
-                      (v) => (
-                        <label
-                          key={v.id}
-                          className={cn(
-                            'flex cursor-pointer flex-col items-center gap-2 rounded-[var(--radius-card)] p-4 text-center ring-2 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-sunset-500',
-                            draft.vehiclePreference === v.id ? 'bg-sky-50 ring-navy-900' : 'ring-line hover:ring-navy-600/40',
-                          )}
-                        >
-                          <input
-                            id={v.id === draft.vehiclePreference ? 'bk-vehiclePreference' : undefined}
-                            type="radio"
-                            name="vehiclePreference"
-                            value={v.id}
-                            checked={draft.vehiclePreference === v.id}
-                            onChange={() => update('vehiclePreference', v.id)}
-                            className="sr-only"
-                          />
-                          {v.id === 'no_preference' ? (
-                            <span className="grid h-[3.4rem] place-items-center text-sm text-ink-faint">We’ll match your group</span>
-                          ) : (
-                            <VehicleArt type={v.id} className="h-[3.4rem] w-auto" />
-                          )}
-                          <span className="font-extrabold text-navy-900">{v.name}</span>
-                        </label>
-                      ),
+                <p className="rounded-xl bg-pavement px-4 py-3 text-sm text-ink-soft">
+                  gojerzy is one private SUV. We confirm that everyone and everything fits before your trip is booked.
+                </p>
+                {!ride && (
+                  <>
+                    <ChoiceChips
+                      legend="Travel preferences"
+                      name="bk-interests"
+                      multiple
+                      options={interestList.map((i) => ({ id: i.id, label: i.label }))}
+                      value={draft.interests}
+                      onChange={(v) => update('interests', v as Interest[])}
+                    />
+                    <ChoiceChips
+                      legend="Preferred pace"
+                      name="bk-travelPace"
+                      options={(Object.keys(paceLabels) as TravelPace[]).map((id) => ({ id, label: paceLabels[id] }))}
+                      value={draft.travelPace}
+                      onChange={(v) => update('travelPace', v as TravelPace)}
+                    />
+                    {isMultiDayType(draft.bookingType) && (
+                      <TextField
+                        id="bk-accommodation"
+                        label="Accommodation"
+                        optional
+                        value={draft.accommodation}
+                        onChange={(v) => update('accommodation', v)}
+                        hint="Already booked, or would you like suggestions?"
+                      />
                     )}
-                  </div>
-                  <p className="field-hint">Your final vehicle is confirmed with your booking, based on your group and luggage.</p>
-                </fieldset>
+                    <TextField
+                      id="bk-budget"
+                      label="Budget preference"
+                      optional
+                      value={draft.budget}
+                      onChange={(v) => update('budget', v)}
+                      placeholder="e.g. mid-range"
+                    />
+                  </>
+                )}
               </div>
             )}
 
             {step === 3 && (
-              <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                <div className="sm:col-span-2">
+              <div className="mt-6 grid gap-5">
+                <TextField
+                  id="bk-fullName"
+                  label="Full name"
+                  autoComplete="name"
+                  value={draft.fullName}
+                  onChange={(v) => update('fullName', v)}
+                  error={errors.fullName}
+                />
+                <div className="grid gap-5 sm:grid-cols-2">
                   <TextField
-                    id="bk-fullName"
-                    label="Full name"
-                    autoComplete="name"
-                    value={draft.fullName}
-                    onChange={(v) => update('fullName', v)}
-                    error={errors.fullName}
+                    id="bk-phone"
+                    label="Phone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={draft.phone}
+                    onChange={(v) => update('phone', v)}
+                    error={errors.phone}
+                    hint="Include the country code if outside the US."
+                  />
+                  <TextField
+                    id="bk-email"
+                    label="Email"
+                    type="email"
+                    autoComplete="email"
+                    optional
+                    value={draft.email}
+                    onChange={(v) => update('email', v)}
+                    error={errors.email}
+                    hint="For an email copy and your quote."
                   />
                 </div>
-                <TextField
-                  id="bk-email"
-                  label="Email"
-                  type="email"
-                  autoComplete="email"
-                  value={draft.email}
-                  onChange={(v) => update('email', v)}
-                  error={errors.email}
+                <TextArea
+                  id="bk-notes"
+                  label="Special instructions"
+                  rows={4}
+                  maxLength={LIMITS.notes}
+                  value={draft.notes}
+                  onChange={(v) => update('notes', v)}
+                  error={errors.notes}
+                  placeholder="Child seats, accessibility needs, celebrations, places you’d love to see…"
                 />
-                <TextField
-                  id="bk-phone"
-                  label="Phone number"
-                  type="tel"
-                  autoComplete="tel"
-                  value={draft.phone}
-                  onChange={(v) => update('phone', v)}
-                  error={errors.phone}
-                  hint="We may call or WhatsApp you to confirm."
-                />
-                <div className="sm:col-span-2">
-                  <label htmlFor="bk-notes" className="field-label">
-                    Special instructions <span className="font-normal text-ink-faint">(optional)</span>
-                  </label>
-                  <textarea
-                    id="bk-notes"
-                    rows={4}
-                    value={draft.notes}
-                    maxLength={LIMITS.notes}
-                    onChange={(e) => update('notes', e.target.value)}
-                    placeholder="Extra stops, children’s ages for seating, terminal, accessibility needs…"
-                    aria-describedby="bk-notes-count"
-                    className="field-input resize-y"
-                  />
-                  <p id="bk-notes-count" className="field-hint text-right">
-                    {draft.notes.length}/{LIMITS.notes}
-                  </p>
-                </div>
-                <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-                  <label htmlFor="bk-company">Company</label>
-                  <input id="bk-company" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
-                </div>
+                <Honeypot id="bk-company" value={honeypot} onChange={setHoneypot} />
               </div>
             )}
 
             {step === 4 && (
               <div className="mt-6">
-                <BookingSummary b={draft} onEdit={goTo} />
+                <BookingSummary b={draft} onEdit={goTo} experienceName={experience?.name} />
               </div>
             )}
 
@@ -485,8 +708,9 @@ export default function BookPage() {
                 <div className="flex gap-3 rounded-[var(--radius-card)] bg-sky-50 p-5 ring-1 ring-sky-200">
                   <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" aria-hidden="true" />
                   <p className="text-navy-900">
-                    <strong className="font-extrabold">This is a booking request, not a confirmed ride.</strong> We’ll check availability and contact you to
-                    confirm the fare and pickup details. Your ride is booked only once we approve it.
+                    <strong className="font-extrabold">This is a booking request, not a confirmed reservation.</strong> We’ll check the SUV’s schedule and
+                    contact you to confirm the {ride ? 'fare and pickup details' : 'plan and your personalized quote'}. Your booking is confirmed only once we
+                    approve it.
                   </p>
                 </div>
 
@@ -506,7 +730,7 @@ export default function BookPage() {
                         )
                       }
                     >
-                      {submit.state === 'sending' ? 'Sending request…' : 'Submit booking request'}
+                      {submit.state === 'sending' ? 'Sending request…' : ride ? 'Submit booking request' : 'Request a Custom Quote'}
                     </Button>
                   )}
                   {contact.whatsapp && (
@@ -518,7 +742,7 @@ export default function BookPage() {
                       rel="noopener noreferrer"
                       icon={<MessageCircle className="h-5 w-5" aria-hidden="true" />}
                     >
-                      Book through WhatsApp
+                      Send through WhatsApp
                     </ButtonAnchor>
                   )}
                   {contact.phone && (
@@ -542,9 +766,7 @@ export default function BookPage() {
                     Online booking isn’t available right now. Please try again later.
                   </p>
                 )}
-
                 {contact.whatsapp && <p className="text-sm text-ink-soft">WhatsApp opens with your trip details already typed — just press send.</p>}
-
                 {submit.state === 'error' && (
                   <div role="alert" className="flex gap-2 rounded-xl bg-red-50 p-4 font-semibold text-danger">
                     <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
@@ -578,174 +800,91 @@ export default function BookPage() {
   )
 }
 
-function DateTimeField({
-  id,
-  label,
-  type,
-  value,
-  onChange,
-  error,
-  min,
-}: {
-  id: string
-  label: string
-  type: 'date' | 'time'
-  value: string
-  onChange: (v: string) => void
-  error?: string
-  min?: string
-}) {
+function StopsEditor({ stops, onChange, error, label = 'Extra stops' }: { stops: string[]; onChange: (v: string[]) => void; error?: string; label?: string }) {
   return (
     <div>
-      <label htmlFor={id} className="field-label">
-        {label}
-      </label>
-      <input
-        id={id}
-        type={type}
-        min={min}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className="field-input"
-      />
-      {error && (
-        <p id={`${id}-error`} className="field-error">
-          {error}
-        </p>
-      )}
-    </div>
-  )
-}
-
-function TextField({
-  id,
-  label,
-  value,
-  onChange,
-  error,
-  hint,
-  type = 'text',
-  autoComplete,
-}: {
-  id: string
-  label: string
-  value: string
-  onChange: (v: string) => void
-  error?: string
-  hint?: string
-  type?: string
-  autoComplete?: string
-}) {
-  const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
-  return (
-    <div>
-      <label htmlFor={id} className="field-label">
-        {label}
-      </label>
-      <input
-        id={id}
-        type={type}
-        autoComplete={autoComplete}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className="field-input"
-      />
-      {error ? (
-        <p id={`${id}-error`} className="field-error">
-          {error}
-        </p>
-      ) : (
-        hint && (
-          <p id={`${id}-hint`} className="field-hint">
-            {hint}
-          </p>
-        )
-      )}
-    </div>
-  )
-}
-
-function Confirmation({
-  data,
-  headingRef,
-  onReset,
-}: {
-  data: { booking: BookingDraft; result: BookingCreated }
-  headingRef: React.RefObject<HTMLHeadingElement | null>
-  onReset: () => void
-}) {
-  const { contact } = useSiteSettings()
-  const { booking, result } = data
-  const tour = booking.tourSlug ? getDestination(booking.tourSlug) : undefined
-  return (
-    <>
-      <header className="bg-navy-900 pb-24 pt-28 text-white sm:pt-36">
-        <div className="container-page">
-          <CircleCheck className="h-12 w-12 text-sky-400" aria-hidden="true" />
-          <h1 ref={headingRef} tabIndex={-1} className="mt-4 text-4xl text-white outline-none sm:text-5xl">
-            Request received
-          </h1>
-          <p className="mt-3 max-w-2xl text-lg text-sky-100/90">
-            Thanks, {booking.fullName.split(' ')[0]}. Your request is with our team — it isn’t a confirmed booking yet.
-          </p>
-        </div>
-      </header>
-      <div className="container-page -mt-16 pb-20 sm:pb-28">
-        <div className="mx-auto max-w-3xl rounded-[1.5rem] bg-white p-5 shadow-lift ring-1 ring-line sm:p-10" role="status">
-          <div className="flex flex-col gap-4 rounded-[var(--radius-card)] bg-pavement p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-bold text-ink-soft">Booking reference</p>
-              <p className="mt-1 text-3xl font-black tracking-wide text-navy-900">{result.reference}</p>
+      {stops.length > 0 && <p className="field-label">{label}</p>}
+      <div className="space-y-3">
+        {stops.map((s, i) => (
+          <div key={i} className="flex items-end gap-2">
+            <div className="flex-1">
+              <AddressInput
+                id={`bk-stop-${i}`}
+                label={`Stop ${i + 1}`}
+                value={s}
+                onChange={(v) => onChange(stops.map((x, j) => (j === i ? v : x)))}
+                placeholder="Address or place"
+              />
             </div>
-            <p className="max-w-xs text-sm text-ink-soft">Keep this reference handy if you need to contact us about this request.</p>
+            <button
+              type="button"
+              onClick={() => onChange(stops.filter((_, j) => j !== i))}
+              className="mb-1 grid h-11 w-11 place-items-center rounded-full hover:bg-pavement hover:text-danger"
+              aria-label={`Remove stop ${i + 1}`}
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
           </div>
-
-          <h2 className="mt-8 text-2xl">What happens next</h2>
-          <ol className="mt-4 space-y-3 text-ink-soft">
-            <li className="flex gap-3">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-navy-900 text-sm font-black text-white">1</span>
-              We check availability for {booking.pickupDate ? 'your date and time' : 'your trip'}.
-            </li>
-            <li className="flex gap-3">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-navy-900 text-sm font-black text-white">2</span>
-              We contact you at {booking.email} or {booking.phone} to confirm the fare and pickup details.
-            </li>
-            <li className="flex gap-3">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sunset-500 text-sm font-black text-navy-950">3</span>
-              Your ride is booked once we’ve confirmed it with you.
-            </li>
-          </ol>
-
-          <div className="mt-8 flex flex-wrap gap-3">
-            {contact.whatsapp && (
-              <ButtonAnchor
-                variant="whatsapp"
-                href={whatsappLink(contact.whatsapp, buildWhatsAppBookingMessage(booking, { reference: result.reference, tourName: tour?.name }))}
-                target="_blank"
-                rel="noopener noreferrer"
-                icon={<MessageCircle className="h-5 w-5" aria-hidden="true" />}
-              >
-                Follow up on WhatsApp
-              </ButtonAnchor>
-            )}
-            <Button variant="outline" onClick={onReset}>
-              Request another ride
-            </Button>
-            <ButtonLink to="/" variant="ghost">
-              Back to homepage
-            </ButtonLink>
-          </div>
-
-          <h2 className="mt-10 text-2xl">Your request</h2>
-          <div className="mt-5">
-            <BookingSummary b={booking} />
-          </div>
-        </div>
+        ))}
       </div>
-    </>
+      {stops.length < LIMITS.stops && (
+        <button
+          type="button"
+          id="bk-additionalStops"
+          onClick={() => onChange([...stops, ''])}
+          className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-extrabold text-navy-900 hover:bg-pavement"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" /> {stops.length ? 'Add another stop' : `Add ${label.toLowerCase()}`}
+        </button>
+      )}
+      {error && <p className="field-error">{error}</p>}
+    </div>
+  )
+}
+
+function DestinationChooser({ selected, onChange }: { selected: string[]; onChange: (v: string[]) => void }) {
+  const { destinations } = useSiteSettings()
+  const [region, setRegion] = useState<(typeof regionOrder)[number]>(() => destinations.find((d) => d.slug === selected[0])?.region ?? 'new-jersey')
+  const toggle = (slug: string) => onChange(selected.includes(slug) ? selected.filter((s) => s !== slug) : [...selected, slug])
+  return (
+    <fieldset>
+      <legend className="field-label">Destinations</legend>
+      <p className="field-hint -mt-1 mb-3">Choose any you’d like to include — or leave it to us and describe your ideas in the instructions.</p>
+      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Region">
+        {regionOrder.map((r) => (
+          <button
+            key={r}
+            type="button"
+            aria-pressed={region === r}
+            onClick={() => setRegion(r)}
+            className={cn('rounded-md px-3 py-1 text-sm font-extrabold', region === r ? 'bg-sky-700 text-white' : 'bg-pavement text-navy-900 hover:bg-sky-100')}
+          >
+            {regionLabels[r]}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {destinations
+          .filter((d) => d.region === region)
+          .map((d) => {
+            const on = selected.includes(d.slug)
+            return (
+              <label
+                key={d.slug}
+                className={cn(
+                  'cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-bold ring-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-500',
+                  on ? 'bg-navy-900 text-white ring-navy-900' : 'bg-white ring-line hover:ring-navy-600/40',
+                )}
+              >
+                <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(d.slug)} />
+                {d.name}
+              </label>
+            )
+          })}
+      </div>
+      {selected.length > 0 && (
+        <p className="mt-2 text-sm text-ink-soft">Selected: {selected.map((s) => destinations.find((d) => d.slug === s)?.name ?? s).join(', ')}</p>
+      )}
+    </fieldset>
   )
 }

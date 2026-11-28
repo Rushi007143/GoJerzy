@@ -11,11 +11,11 @@ const commitments = [
   {
     icon: Sofa,
     title: 'Comfortable transportation',
-    text: 'Clean, spacious vehicles and a calm, unhurried ride — whether it’s twenty minutes to Newark or a full day out.',
+    text: 'One private SUV, one dedicated driver-host and a calm, unhurried ride — whether it’s a quick trip across town or a few days on the road.',
   },
   { icon: Map, title: 'Convenient travel', text: 'Door-to-door pickups, flexible timing and booking the way you prefer: online, WhatsApp or phone.' },
   { icon: HeartHandshake, title: 'Personalized experiences', text: 'Tours and itineraries shaped around what you want to see, not a fixed script.' },
-  { icon: Baby, title: 'Family-friendly service', text: 'Room for kids, grandparents, strollers and suitcases, with seating planned ahead.' },
+  { icon: Baby, title: 'Family-friendly service', text: 'Kids, grandparents, strollers and suitcases — we confirm everything fits before you travel.' },
   {
     icon: Smile,
     title: 'Customer satisfaction',

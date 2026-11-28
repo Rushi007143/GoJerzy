@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { cn } from '../../lib/cn'
 
-export const bookingSteps = ['Journey', 'Passengers', 'Your details', 'Review', 'Send'] as const
+export const bookingSteps = ['Trip', 'Travelers', 'Your details', 'Review', 'Send'] as const
 
 /** Progress through the booking form, drawn as stops along a route. */
 export function Stepper({ current, onJump, maxReached }: { current: number; maxReached: number; onJump: (step: number) => void }) {

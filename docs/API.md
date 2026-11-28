@@ -10,8 +10,11 @@ All requests and responses are JSON. Times are **New York local time (ET)**; dat
 | 400 | `{ "error": "Please check the highlighted fields.", "fieldErrors": { "email": "Enter a valid email address." } }` | Validation failed |
 | 401 | `{ "error": "Sign in to continue." }` | Missing, invalid or expired admin token |
 | 404 | `{ "error": "Booking not found." }` | Unknown route or id |
-| 409 | `{ "error": "...", "fieldErrors": { "slug": "Already in use." } }` | Duplicate tour slug |
-| 413 | `{ "error": "Request is too large." }` | Body over 20 KB |
+| 409 | `{ "error": "...", "fieldErrors": { "slug": "Already in use." } }` | Duplicate destination/experience slug |
+| 409 | `{ "error": "Our SUV is already reserved around that time …", "busy": [{ "start": "2026-12-04T09:30", "end": "2026-12-04T11:30" }] }` | Booking request overlaps a confirmed booking or block (public) |
+| 409 | `{ "error": "This overlaps booking GJZ-… (…)", "conflicts": [ … ] }` | Admin confirmation, reservation change or block overlaps (admin) |
+| 413 | `{ "error": "Request is too large." }` | JSON body over 200 KB (uploads: over 5 MB) |
+| 415 | `{ "error": "Only JPEG, PNG or WebP images can be uploaded." }` | Upload isn't a real image |
 | 429 | `{ "error": "Too many booking requests from this device…" }` | Rate limit hit (see `RateLimit` headers) |
 | 500 | `{ "error": "Something went wrong on our side. Please try again." }` | Unexpected error (details are logged, never returned) |
 
@@ -46,28 +49,25 @@ Visible tours, ordered by `sortOrder`.
 
 ### `POST /bookings` — create a booking request
 
-Rate limit: 10 per hour per IP.
+Rate limit: 10 per hour per IP. One endpoint serves every booking type.
 
 ```json
 {
-  "serviceType": "airport",
-  "tourSlug": null,
-  "tripType": "round_trip",
+  "bookingType": "two_day",
+  "tourSlug": "cape-may",
+  "experienceSlug": "new-jersey-coastal-experience",
   "pickupAddress": "30 Hudson St, Jersey City, NJ 07302",
-  "pickupPlaceId": "ChIJ…",
-  "dropoffAddress": "Newark Liberty International Airport (EWR)",
-  "dropoffPlaceId": null,
   "pickupDate": "2026-12-04",
-  "pickupTime": "06:30",
-  "returnDate": "2026-12-11",
-  "returnTime": "18:45",
-  "flightNumber": "UA 1234",
+  "pickupTime": "08:30",
   "adults": 2,
   "children": 1,
   "luggage": 3,
-  "vehiclePreference": "family_van",
+  "destinations": ["asbury-park", "point-pleasant-beach"],
+  "interests": ["beach", "food"],
+  "travelPace": "relaxed",
+  "accommodation": "Booked in Cape May",
   "fullName": "Maria Lopez",
-  "email": "maria@example.com",
+  "email": "",
   "phone": "(201) 555-0142",
   "notes": "Car seat for a 4-year-old",
   "company": ""
@@ -76,26 +76,62 @@ Rate limit: 10 per hour per IP.
 
 | Field | Rules |
 | --- | --- |
-| `serviceType` | `airport`, `local`, `intercity`, `family_group`, `private_tour`, `hourly`, `corporate_event` |
-| `tourSlug` | Optional; only with `private_tour` |
-| `tripType` | `one_way` or `round_trip` (return date and time required, and after the pickup) |
-| `pickupAddress`, `dropoffAddress` | 3–300 characters |
-| `pickupDate` + `pickupTime` | A real date, in the future (New York time) |
-| `flightNumber` | Optional, 2–10 letters/digits/spaces |
+| `bookingType` | `local_ride`, `point_to_point`, `airport_transfer`, `day_trip`, `two_day`, `three_day`, `multi_day`, `custom_itinerary` |
+| `serviceType` | **v1, still accepted** instead of `bookingType`: `airport`→airport transfer; `local`, `intercity`, `family_group`, `corporate_event`→point-to-point; `private_tour`, `hourly`→day trip |
+| `pickupAddress` | 3–300 characters (the starting location for trips) |
+| `dropoffAddress` | Required for rides; optional for trips (defaults to "Return to starting point") |
+| `additionalStops` | Up to 10 strings |
+| `pickupDate` + `pickupTime` | A real date and time in the future (New York time) |
+| `tripType`, `returnDate`, `returnTime` | Round trips for local/point-to-point/airport rides; return must be after pickup |
+| `durationType` | `half_day` or `full_day` (day trips; default full day) |
+| `tripDays` | 2–21, required for `multi_day` (two/three-day types set it automatically) |
+| `airportCode`, `airportDirection` | `EWR`, `JFK`, `LGA`, `PHL`; `pickup` or `dropoff` (airport transfers only) |
+| `flightNumber`, `sightseeingAfterPickup` | Optional |
+| `tourSlug`, `experienceSlug`, `destinations` | Optional; trips only |
+| `interests`, `travelPace`, `budget`, `accommodation` | Optional trip preferences |
+| `routeDistanceMiles`, `routeDurationMinutes` | Optional Google Maps route figures from the form |
+| `itinerary` | Required for `custom_itinerary`: `{ "days": [{ "dayNumber": 1, "date": "2026-12-04", "title": "…", "startTime": "09:00", "stops": [{ "kind": "destination", "name": "Liberty State Park", "destinationSlug": "liberty-state-park", "durationMinutes": 90, "travelMinutesBefore": 20, "plannedTime": "09:20" }] }] }` — up to 21 days × 20 stops |
 | `adults` / `children` / `luggage` | Integers 1–50 / 0–30 / 0–40 |
-| `vehiclePreference` | `suv`, `family_van`, `no_preference` |
+| `vehiclePreference` | Optional; always stored as `suv` (`family_van` is accepted and mapped) |
 | `fullName` | 2–100 characters |
-| `email`, `phone` | Valid email; phone with 7–15 digits |
+| `email` | **Optional**; if given, must be valid |
+| `phone` | Required; 7–15 digits |
 | `notes` | Optional, up to 1,000 characters |
 | `company` | Spam trap — must be empty |
 
 **201 Created**
 
 ```json
-{ "reference": "GJZ-7KQ4M2", "status": "new", "createdAt": "2026-11-27T12:34:56.000Z" }
+{ "reference": "GJZ-7KQ4M2", "status": "new", "createdAt": "2026-11-27T12:34:56.000Z", "category": "multi_day" }
 ```
 
-A request is **not** a confirmed ride. It's stored with status `new`, the business is emailed (if SMTP is configured) and the customer gets an acknowledgement email (if `SEND_CUSTOMER_ACK=true`).
+**409 Conflict** — the requested time overlaps a confirmed booking or a block (buffers included). The body lists `busy` periods (times only).
+
+A request is **not** a confirmed booking. It's stored with status `new` and an estimated SUV reservation window that doesn't hold the SUV yet; the business is emailed (if SMTP is configured) and the customer gets an acknowledgement email if they gave an address and `SEND_CUSTOMER_ACK=true`.
+
+### `GET /public/destinations` (alias `GET /public/tours` → `{ "tours": [...] }`)
+
+`{ "destinations": [ { "id", "slug", "name", "region", "summary", "duration", "startingPriceCents", "imageUrl", "imageAlt", "categories", "location", "latitude", "longitude", "officialUrl", "officialLabel", "content": { "whyVisit", "description", "highlights", "activities", "nearby", "tips", "bestSeason", "recommendedDuration", "combos" }, … } ] }` — only visible destinations. Empty values mean "use the website's built-in text".
+
+### `GET /public/experiences`
+
+`{ "experiences": [ { "id", "slug", "name", "isFeatured", "sortOrder", "startingPriceCents", "data": null | { "summary", "description", "lengthLabel", "minDays", "maxDays", "imageUrl", "days": [ { "title", "stops": [ … ] } ], "goodToKnow" } } ] }`. `data: null` means the website's built-in version is used.
+
+### `GET /public/availability?from=YYYY-MM-DD&to=YYYY-MM-DD`
+
+```json
+{ "timezone": "America/New_York", "published": true, "busy": [{ "start": "2026-12-04T09:30", "end": "2026-12-04T13:30" }] }
+```
+
+Busy periods of the SUV (confirmed bookings and blocks, with buffers), merged so individual bookings can't be told apart. At most 62 days per request. When the owner turns this off, `published` is `false` and `busy` is empty — requests are still checked when submitted.
+
+### `POST /public/fare-estimate`
+
+Request `{ "distanceMiles": 10, "durationMinutes": 25, "stops": 1, "pickupTime": "12:00" }` → `{ "available": false }` until the owner switches estimates on and sets rates, then `{ "available": true, "estimate": { "lowCents", "highCents", "basisCents", "lines": [{ "label", "cents" }] } }`.
+
+### `GET /public/settings`
+
+Also returns (since November 2026) `vehicle` (name, description, seats, bags, amenities, childSeats, photoUrl — `null` until set), `serviceArea` (summary, towns, startingPoint), `availability.showPublicAvailability` and `pricing` (`localEstimates`, `tours` "from" prices only when published, `inclusions`, `exclusions`).
 
 ### `POST /contact`
 
@@ -174,6 +210,30 @@ Body for POST/PUT:
 ```
 
 `slug` must be lowercase words joined by hyphens; `imageUrl` must start with `https://` or `/`; `startingPriceCents: null` hides the price.
+
+### Booking management (November 2026)
+
+- `GET /admin/bookings?status=&category=&search=&page=` — `category` is `local_ride`, `day_trip`, `multi_day`, `custom_trip` or `airport_transfer`. Status adds `declined`.
+- `GET /admin/bookings/:id` → `{ booking, history, quotes, reservations, itinerary }`. `history[].eventType` is `status`, `note`, `quote`, `message` or `reservation`.
+- `PATCH /admin/bookings/:id` — `{ "status": "confirmed", "note": "…", "reason": "…", "notifyCustomer": true, "adminNotes": "…" }`. Moving to `confirmed`/`completed` reserves the SUV: it takes a transaction-level lock, checks every active reservation and block (buffers included) and returns **409** with `conflicts` on overlap. Moving away frees the time. With `notifyCustomer` (and an email on file) the customer is emailed on confirm/decline/cancel; the response includes `emailed`.
+- `PUT /admin/bookings/:id/reservations` — `{ "windows": [{ "label": "Trip", "startsAt": "2026-12-04T09:00", "endsAt": "2026-12-04T19:00" }] }`. Checked against other reservations when the booking holds the SUV.
+- `POST /admin/bookings/:id/quotes` — `{ "amountCents", "depositCents", "inclusions", "exclusions", "notes", "validUntil" }` (draft).
+- `PATCH /admin/quotes/:id` — `{ "status": "sent" | "accepted" | "declined" | "withdrawn", "sendEmail": true }`.
+
+### Shared SUV calendar
+
+- `GET /admin/schedule?from=&to=` (≤ 3 months) → `{ entries: [{ id, kind, label, active, note, bookingId, reference, status, category, customerName, startsAt, endsAt, blockedFrom, blockedUntil }] }` — includes open requests (`active: false`).
+- `GET /admin/schedule/check?startsAt=&endsAt=[&withBuffer=false][&excludeBookingId=]` → `{ conflicts }`.
+- `POST /admin/schedule/blocks` — `{ "kind": "maintenance" | "personal" | "rest" | "other", "startsAt", "endsAt", "note" }` → 201 `{ id }`, or 409 if it overlaps a confirmed booking.
+- `DELETE /admin/schedule/blocks/:id`.
+
+### Destinations, experiences, pricing, vehicle, uploads
+
+- `GET/POST/PUT/DELETE /admin/destinations[/:id]` (same as `/admin/tours`, which is kept for compatibility) — adds `categories`, `location`, `latitude`, `longitude`, `officialUrl`, `officialLabel`, `imageAlt`, `content` (all optional).
+- `GET/POST/PUT/DELETE /admin/experiences[/:id]` — `{ slug, name, isActive, isFeatured, sortOrder, startingPriceCents, data }`; `data: null` resets to the website version.
+- `GET/PUT /admin/operations` — vehicle, calendar rules (`bufferMinutes`, `localRideMinutes`, `airportTransferMinutes`, `extraStopMinutes`, `halfDayHours`, `fullDayHours`, `multiDayEndTime`, `restAfterMultiDayHours`, `maxHoursPerDay`, `showPublicAvailability`) and service area.
+- `GET/PUT /admin/pricing` — local rates, trip "from" prices (`showPrices`), inclusions, exclusions. Every amount is `null` until set.
+- `POST /admin/uploads` — send the image as the raw body with `Content-Type: image/jpeg|png|webp` (≤ 5 MB) → 201 `{ "url": "https://…/api/uploads/<random>.jpg" }`. Files are checked by signature and served from `/api/uploads/` with long caching.
 
 ### Settings
 

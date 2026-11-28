@@ -1,4 +1,6 @@
 import bcrypt from 'bcryptjs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { createApp } from '../src/app.js'
 import { loadConfig } from '../src/config/env.js'
 import { runMigrations } from '../src/db/migrate.js'
@@ -17,6 +19,7 @@ export const config = loadConfig({
   SITE_URL: 'https://www.gojerzy.com',
   BUSINESS_NOTIFY_EMAIL: 'bookings@gojerzy.test',
   SEND_CUSTOMER_ACK: 'true',
+  UPLOAD_DIR: path.join(tmpdir(), 'gojerzy-test-uploads'),
 })
 
 export const sent: MailMessage[] = []
@@ -37,7 +40,7 @@ export async function setupDb(): Promise<Db> {
 }
 
 export async function resetData(db: Db) {
-  await db.query('TRUNCATE bookings, booking_status_history, contact_messages, settings RESTART IDENTITY CASCADE')
+  await db.query('TRUNCATE bookings, booking_status_history, vehicle_schedule, booking_quotes, contact_messages, settings RESTART IDENTITY CASCADE')
   sent.length = 0
 }
 

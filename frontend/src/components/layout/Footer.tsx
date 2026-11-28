@@ -10,7 +10,7 @@ import { Logo } from '../brand/Logo'
 const linkClass = 'text-sky-100/75 transition-colors hover:text-white'
 
 export function Footer() {
-  const { contact, destinations } = useSiteSettings()
+  const { contact, experiences } = useSiteSettings()
   const year = new Date().getFullYear()
   const socials = [
     { href: site.instagramUrl, label: 'Instagram' },
@@ -55,17 +55,39 @@ export function Footer() {
           )}
         </div>
 
-        <FooterColumn title="Services">
-          {services.map((s) => (
-            <li key={s.slug}>
-              <Link className={linkClass} to={`/services/${s.slug}`}>
-                {s.name}
-              </Link>
-            </li>
-          ))}
+        <FooterColumn title="Ride & explore">
+          <li>
+            <Link className={linkClass} to="/local-rides">
+              Local rides
+            </Link>
+          </li>
+          <li>
+            <Link className={linkClass} to="/tours">
+              Private travel & tours
+            </Link>
+          </li>
+          <li>
+            <Link className={linkClass} to="/plan-your-trip">
+              Plan your trip
+            </Link>
+          </li>
+          <li>
+            <Link className={linkClass} to="/destinations">
+              Destination guide
+            </Link>
+          </li>
+          {services
+            .filter((s) => !s.redirectTo)
+            .map((s) => (
+              <li key={s.slug}>
+                <Link className={linkClass} to={`/services/${s.slug}`}>
+                  {s.name}
+                </Link>
+              </li>
+            ))}
         </FooterColumn>
 
-        <FooterColumn title="Airports & tours">
+        <FooterColumn title="Airports & experiences">
           {airports.map((a) => (
             <li key={a.slug}>
               <Link className={linkClass} to={`/airports/${a.slug}`}>
@@ -73,13 +95,13 @@ export function Footer() {
               </Link>
             </li>
           ))}
-          {destinations
-            .filter((d) => d.featured)
+          {experiences
+            .filter((e) => e.featured)
             .slice(0, 4)
-            .map((d) => (
-              <li key={d.slug}>
-                <Link className={linkClass} to={`/tours/${d.slug}`}>
-                  {d.name} tours
+            .map((e) => (
+              <li key={e.slug}>
+                <Link className={linkClass} to={`/experiences/${e.slug}`}>
+                  {e.name}
                 </Link>
               </li>
             ))}
@@ -108,7 +130,7 @@ export function Footer() {
           </li>
           <li>
             <Link className={linkClass} to="/book">
-              Book your ride
+              Book a private SUV
             </Link>
           </li>
           {socials.map((s) => (

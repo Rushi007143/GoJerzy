@@ -175,7 +175,8 @@ describe('public settings and tours', () => {
   })
   it('lists seeded tours without prices', async () => {
     const res = await request(app).get('/api/public/tours')
-    expect(res.body.tours.length).toBe(14)
+    // 14 original destinations + 23 added by migration 004.
+    expect(res.body.tours.length).toBe(37)
     expect(res.body.tours.every((t: { startingPriceCents: number | null }) => t.startingPriceCents === null)).toBe(true)
   })
 })
@@ -284,10 +285,10 @@ describe('admin messages, tours and settings', () => {
     const token = await login()
     const auth = { Authorization: `Bearer ${token}` }
     const tour = {
-      slug: 'cape-may',
-      name: 'Cape May',
+      slug: 'sandy-hook',
+      name: 'Sandy Hook',
       region: 'new-jersey',
-      summary: 'Victorian seaside town',
+      summary: 'Beaches and a historic lighthouse',
       duration: 'Full day',
       startingPriceCents: 45000,
       priceNote: null,
@@ -322,7 +323,7 @@ describe('admin messages, tours and settings', () => {
       .send({ ...tour, isActive: false })
       .expect(200)
     const pub = await request(app).get('/api/public/tours')
-    expect(pub.body.tours.find((t: { slug: string }) => t.slug === 'cape-may')).toBeUndefined()
+    expect(pub.body.tours.find((t: { slug: string }) => t.slug === 'sandy-hook')).toBeUndefined()
 
     await request(app).delete(`/api/admin/tours/${created.body.tour.id}`).set(auth).expect(200)
     expect((await request(app).delete(`/api/admin/tours/${created.body.tour.id}`).set(auth)).status).toBe(404)

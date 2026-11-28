@@ -11,7 +11,7 @@ import { whatsappLink } from '../../lib/whatsapp'
 export function FloatingContact() {
   const { contact } = useSiteSettings()
   const { pathname } = useLocation()
-  const onBooking = pathname.startsWith('/book')
+  const onBooking = ['/book', '/local-rides', '/plan-your-trip'].some((p) => pathname.startsWith(p))
   const wa = contact.whatsapp ? whatsappLink(contact.whatsapp, 'Hello gojerzy! I’d like to ask about a ride.') : ''
 
   return (

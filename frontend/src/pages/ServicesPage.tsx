@@ -18,8 +18,8 @@ export default function ServicesPage() {
       <PageHero
         photo={photos.openRoad}
         crumbs={[{ label: 'Home', to: '/' }, { label: 'Services' }]}
-        title="Private transportation for New Jersey and New York"
-        intro="Airport transfers, local and intercity rides, family travel, hourly hire and event transportation — in comfortable SUVs and family vans."
+        title="Every ride. Every adventure."
+        intro="Local rides, private travel and tours, airport transfers and point-to-point rides — all in one private SUV with a dedicated driver-host."
       />
       <Section>
         <div className="space-y-20 sm:space-y-28">
@@ -36,7 +36,7 @@ export default function ServicesPage() {
                   <ServiceIcon name={s.icon} className="h-5 w-5" />
                 </span>
                 <h2 className="mt-5 text-3xl">
-                  <Link to={`/services/${s.slug}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">
+                  <Link to={s.redirectTo ?? `/services/${s.slug}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">
                     {s.name}
                   </Link>
                 </h2>
@@ -53,10 +53,14 @@ export default function ServicesPage() {
                   ))}
                 </ul>
                 <div className="mt-8 flex flex-wrap gap-3">
-                  <ButtonLink to={`/book?service=${s.bookingType}`}>Book this service</ButtonLink>
-                  <ButtonLink to={`/services/${s.slug}`} variant="outline">
-                    More about {s.name.toLowerCase()}
+                  <ButtonLink to={s.redirectTo ?? `/book?type=${s.bookingType}`}>
+                    {s.redirectTo ? `Explore ${s.name.toLowerCase()}` : 'Book this service'}
                   </ButtonLink>
+                  {!s.redirectTo && (
+                    <ButtonLink to={`/services/${s.slug}`} variant="outline">
+                      More about {s.name.toLowerCase()}
+                    </ButtonLink>
+                  )}
                 </div>
               </div>
             </article>

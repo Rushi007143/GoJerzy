@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatDateLong, formatTime12 } from '../../lib/booking'
-import { BOOKING_STATUSES, statusLabels, type Stats } from '../adminApi'
+import { BOOKING_CATEGORIES, BOOKING_STATUSES, categoryLabels, statusLabels, type Stats } from '../adminApi'
 import { useAuth } from '../auth'
 import { AdminCard, ErrorNote, Loading, StatusBadge } from '../ui'
 
@@ -27,7 +27,24 @@ export default function DashboardPage() {
       {!stats && !error && <Loading />}
       {stats && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <AdminCard
+            title="Open requests by type"
+            action={
+              <Link to="/admin/calendar" className="text-sm font-bold text-navy-900 underline underline-offset-4">
+                SUV calendar
+              </Link>
+            }
+          >
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {BOOKING_CATEGORIES.map((c) => (
+                <Link key={c} to={`/admin/bookings?category=${c}`} className="rounded-xl bg-pavement p-3 hover:ring-1 hover:ring-navy-600/40">
+                  <p className="text-sm font-bold text-ink-soft">{categoryLabels[c]}</p>
+                  <p className="mt-1 text-2xl font-black text-navy-900">{stats.openByCategory?.[c] ?? 0}</p>
+                </Link>
+              ))}
+            </div>
+          </AdminCard>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             {BOOKING_STATUSES.map((s) => (
               <Link key={s} to={`/admin/bookings?status=${s}`} className="rounded-2xl bg-white p-4 ring-1 ring-line hover:ring-navy-600/40">
                 <p className="text-sm font-bold text-ink-soft">{statusLabels[s]}</p>
@@ -40,7 +57,7 @@ export default function DashboardPage() {
             </Link>
           </div>
           <AdminCard
-            title="Upcoming rides (next 7 days)"
+            title="Coming up (next 7 days)"
             action={
               <Link to="/admin/bookings" className="text-sm font-bold text-navy-900 underline underline-offset-4">
                 All bookings
@@ -48,7 +65,7 @@ export default function DashboardPage() {
             }
           >
             {stats.upcoming.length === 0 ? (
-              <p className="text-ink-faint">No new, pending or confirmed rides in the next 7 days.</p>
+              <p className="text-ink-faint">No requests or confirmed bookings in the next 7 days.</p>
             ) : (
               <ul className="divide-y divide-line">
                 {stats.upcoming.map((b) => (
@@ -59,7 +76,7 @@ export default function DashboardPage() {
                           {formatDateLong(b.pickupDate)}, {formatTime12(b.pickupTime)}
                         </span>
                         <span className="block text-sm text-ink-soft">
-                          {b.customerName} — {b.pickupAddress} to {b.dropoffAddress}
+                          {b.customerName} — {categoryLabels[b.category] ?? ''} — {b.pickupAddress}
                         </span>
                       </span>
                       <StatusBadge status={b.status} />

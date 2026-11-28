@@ -1,4 +1,5 @@
 import { Clock, Info } from 'lucide-react'
+import { RouteFacts } from '../components/maps/RouteFacts'
 import { Link, useParams } from 'react-router-dom'
 import { airports, getAirport } from '../content/airports'
 import { faqs } from '../content/faqs'
@@ -18,7 +19,7 @@ export default function AirportPage() {
   usePageMeta()
   const { policies } = useSiteSettings()
   if (!airport) return <NotFoundPage />
-  const bookTo = `/book?service=airport&dropoff=${encodeURIComponent(`${airport.name} (${airport.code})`)}`
+  const bookTo = `/book?type=airport_transfer&airport=${airport.code}&direction=dropoff`
   const airportFaqs = faqs.filter((f) => ['airport-pickup', 'flight-delay', 'luggage', 'request-confirmed'].includes(f.id))
 
   return (
@@ -33,7 +34,7 @@ export default function AirportPage() {
           <ButtonLink to={bookTo} size="lg">
             Book a ride to {airport.code}
           </ButtonLink>
-          <ButtonLink to={`/book?service=airport&pickup=${encodeURIComponent(`${airport.name} (${airport.code})`)}`} size="lg" variant="outline-light">
+          <ButtonLink to={`/book?type=airport_transfer&airport=${airport.code}&direction=pickup`} size="lg" variant="outline-light">
             Book a pickup from {airport.code}
           </ButtonLink>
         </div>
@@ -61,17 +62,13 @@ export default function AirportPage() {
             <div className="rounded-[var(--radius-card)] bg-pavement p-6">
               <h2 className="flex items-center gap-2 text-xl">
                 <Clock className="h-5 w-5 text-sky-700" aria-hidden="true" />
-                Typical drive times
+                Distance and drive time
               </h2>
-              <dl className="mt-4 divide-y divide-line">
-                {airport.driveTimes.map((d) => (
-                  <div key={d.from} className="flex justify-between gap-4 py-3">
-                    <dt className="text-ink-soft">From {d.from}</dt>
-                    <dd className="font-bold text-navy-900">{d.time}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-3 text-sm text-ink-faint">Estimates only — traffic, weather and time of day make a big difference.</p>
+              <div className="mt-4">
+                <RouteFacts to={{ lat: airport.lat, lng: airport.lng }} name={airport.shortName} />
+              </div>
+              <p className="mt-4 text-sm text-ink-faint">Traffic, weather and time of day make a big difference. We plan your pickup time with you.</p>
+              <p className="mt-3 text-sm text-ink-soft">Arriving for a holiday? Ask for sightseeing on the way from the airport, when the schedule allows.</p>
             </div>
           </aside>
         </div>

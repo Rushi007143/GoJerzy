@@ -16,7 +16,7 @@ export const errorHandler =
       return
     }
     if (err instanceof HttpError) {
-      res.status(err.status).json({ error: err.message, ...(err.fieldErrors ? { fieldErrors: err.fieldErrors } : {}) })
+      res.status(err.status).json({ error: err.message, ...(err.fieldErrors ? { fieldErrors: err.fieldErrors } : {}), ...(err.extra ?? {}) })
       return
     }
     // Malformed JSON body from express.json()

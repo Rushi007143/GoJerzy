@@ -1,13 +1,14 @@
 import type { Policies } from '../config/policies'
 
-export type FaqCategory = 'booking' | 'airport' | 'family' | 'changes' | 'tours' | 'area'
+export type FaqCategory = 'booking' | 'local' | 'airport' | 'family' | 'changes' | 'tours' | 'area'
 
 export const faqCategoryLabels: Record<FaqCategory, string> = {
   booking: 'Booking and fares',
+  local: 'Local rides',
   airport: 'Airport pickups',
-  family: 'Families, groups and luggage',
+  family: 'Families and luggage',
   changes: 'Changes, cancellations and payment',
-  tours: 'Private tours',
+  tours: 'Private travel and tours',
   area: 'Where we go',
 }
 
@@ -78,9 +79,7 @@ export const faqs: Faq[] = [
     category: 'family',
     featured: true,
     question: 'How much luggage can I bring?',
-    answer: (p) =>
-      p.luggage ??
-      'Tell us how many bags you are bringing in the booking form. We match you with an SUV or a family van that has room for them and confirm before your ride.',
+    answer: (p) => p.luggage ?? 'Tell us how many bags you are bringing in the booking form. We confirm there is room in the SUV before your ride.',
   },
   {
     id: 'child-seats',
@@ -95,7 +94,7 @@ export const faqs: Faq[] = [
     category: 'family',
     question: 'Can our whole family or group ride together?',
     answer: () =>
-      'Yes — our family vans are made for that. Tell us the number of adults, children and bags, and if your group is too large for one vehicle we will talk through the options.',
+      'We run one private SUV. Tell us the number of adults, children and bags and we’ll confirm whether everyone fits comfortably before you book.',
   },
   {
     id: 'changes',
@@ -123,14 +122,14 @@ export const faqs: Faq[] = [
     category: 'tours',
     question: 'Can I customize a private tour?',
     answer: () =>
-      'Yes. Every tour is private, so you choose the stops, the pace and how long you spend at each place. Pick a destination on our Tours page or describe your own idea in the booking form.',
+      'Yes. Every trip is private, so you choose the stops, the pace and how long you spend at each place. Start from a ready-made experience, or build your own day-by-day plan in the trip planner.',
   },
   {
     id: 'tours-tickets',
     category: 'tours',
     question: 'Do tours include admission tickets?',
     answer: () =>
-      'Tours cover your private transportation. Admission to attractions such as the Statue of Liberty ferry or observation decks is bought separately — we recommend booking those tickets in advance.',
+      'Trips cover your private transportation with a driver-host. Admission to attractions such as the Statue of Liberty ferry or observation decks is bought separately, as are parking, tolls and meals unless your quote says otherwise.',
   },
   {
     id: 'areas',
@@ -145,5 +144,55 @@ export const faqs: Faq[] = [
     category: 'area',
     question: 'Can you pick me up from my hotel?',
     answer: () => 'Yes. We pick up from hotels, homes, apartments and offices — just enter the address in the booking form.',
+  },
+  {
+    id: 'local-fare',
+    category: 'local',
+    question: 'How much does a local ride cost?',
+    answer: () =>
+      'Fares depend on distance, time of day, waiting time and any extra stops. Send your ride request and we reply with the fare before anything is booked — you never pay for a ride you haven’t agreed to.',
+  },
+  {
+    id: 'local-instant',
+    category: 'local',
+    question: 'Can you pick me up right now?',
+    answer: () =>
+      'We run one SUV with one driver, so we work by advance request rather than instant pickups. Send your request as early as you can and we’ll tell you quickly whether we can take it.',
+  },
+  {
+    id: 'local-area',
+    category: 'local',
+    question: 'Where do local rides go?',
+    answer: () =>
+      'Local rides start around Jersey City and Hudson County and reach nearby towns and cities — for example Hoboken, Weehawken, Newark, Elizabeth, Edison and Woodbridge. Send your route and we confirm whether we can cover it.',
+  },
+  {
+    id: 'one-suv',
+    category: 'booking',
+    featured: true,
+    question: 'How many vehicles do you have?',
+    answer: () =>
+      'One. gojerzy is a single private SUV with one dedicated driver-host, so every booking — local rides, airport transfers and multi-day trips — shares one calendar. That is why we confirm each request before it’s booked.',
+  },
+  {
+    id: 'multi-day-driver',
+    category: 'tours',
+    question: 'How do multi-day trips work for the driver?',
+    answer: () =>
+      'Your driver-host stays with the trip and keeps to reasonable daily driving hours with proper rest between days. Overnight arrangements for the driver are discussed with you and shown in your quote; we never promise unlimited driving hours.',
+  },
+  {
+    id: 'multi-day-costs',
+    category: 'tours',
+    question: 'What is included in a multi-day quote?',
+    answer: () =>
+      'Your quote lists exactly what is included and what isn’t. Customer accommodation is usually arranged by you unless we agree otherwise, and parking, tolls, attraction tickets and meals are listed separately. Prices and inclusions are confirmed individually for each trip.',
+  },
+  {
+    id: 'driver-guide',
+    category: 'tours',
+    question: 'Is the driver a tour guide?',
+    answer: () =>
+      'Your driver-host shares local suggestions, route ideas and photo stops, but our trips are private transportation rather than licensed guided tours unless your quote says otherwise. We can help you book a licensed guide or guided attraction tour separately.',
   },
 ]

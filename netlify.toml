@@ -6,6 +6,22 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# Pages that moved in the November 2026 upgrade keep their old addresses working.
+[[redirects]]
+  from = "/services/local-rides"
+  to = "/local-rides"
+  status = 301
+
+[[redirects]]
+  from = "/services/private-travel"
+  to = "/tours"
+  status = 301
+
+[[redirects]]
+  from = "/destinations/:slug"
+  to = "/tours/:slug"
+  status = 301
+
 # Existing files (including prerendered route pages) are served first;
 # everything else falls back to the single-page app.
 [[redirects]]

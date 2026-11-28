@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { airports } from '../content/airports'
 import { faqs } from '../content/faqs'
 import { getService, services } from '../content/services'
@@ -16,8 +16,8 @@ import NotFoundPage from './NotFoundPage'
 const relatedFaqs: Record<string, string[]> = {
   'airport-transfers': ['airport-pickup', 'flight-delay', 'luggage', 'request-confirmed'],
   'local-rides': ['request-confirmed', 'fares', 'hotels', 'private'],
-  'intercity-transportation': ['fares', 'areas', 'luggage', 'request-confirmed'],
-  'family-group-transportation': ['child-seats', 'groups', 'luggage', 'private'],
+  'intercity-transportation': ['fares', 'areas', 'luggage', 'one-suv'],
+  'family-group-transportation': ['child-seats', 'groups', 'luggage', 'one-suv'],
   'private-travel': ['tours-custom', 'tours-tickets', 'fares', 'request-confirmed'],
   'corporate-events': ['request-confirmed', 'payment', 'changes', 'cancellation'],
 }
@@ -28,6 +28,8 @@ export default function ServiceDetailPage() {
   usePageMeta()
   const { policies } = useSiteSettings()
   if (!service) return <NotFoundPage />
+  // Local rides and private travel now have dedicated pages; keep old links working.
+  if (service.redirectTo) return <Navigate to={service.redirectTo} replace />
   const faqList = (relatedFaqs[service.slug] ?? []).map((id) => faqs.find((f) => f.id === id)).filter((f) => f !== undefined)
   const others = services.filter((s) => s.slug !== service.slug)
 
@@ -39,7 +41,7 @@ export default function ServiceDetailPage() {
         title={service.name}
         intro={service.summary}
       >
-        <ButtonLink to={`/book?service=${service.bookingType}`} size="lg">
+        <ButtonLink to={service.redirectTo ?? `/book?type=${service.bookingType}`} size="lg">
           Book {service.name.toLowerCase()}
         </ButtonLink>
       </PageHero>
@@ -127,7 +129,7 @@ export default function ServiceDetailPage() {
           ))}
         </ul>
         <div className="mt-16">
-          <CtaPanel bookTo={`/book?service=${service.bookingType}`} />
+          <CtaPanel bookTo={service.redirectTo ?? `/book?type=${service.bookingType}`} />
         </div>
       </Section>
     </>

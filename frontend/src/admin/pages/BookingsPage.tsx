@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { formatDateLong, formatTime12 } from '../../lib/booking'
-import { serviceTypes } from '../../content/services'
-import { BOOKING_STATUSES, statusLabels, type AdminBooking } from '../adminApi'
+import { bookingTypes, type BookingType } from '../../lib/booking'
+import { BOOKING_CATEGORIES, BOOKING_STATUSES, categoryLabels, statusLabels, type AdminBooking } from '../adminApi'
 import { useAuth } from '../auth'
 import { ErrorNote, Loading, StatusBadge, fmtDateTime } from '../ui'
 
@@ -12,6 +12,7 @@ export default function BookingsPage() {
   const { api, handleError } = useAuth()
   const [params, setParams] = useSearchParams()
   const status = params.get('status') ?? ''
+  const category = params.get('category') ?? ''
   const search = params.get('search') ?? ''
   const page = Number(params.get('page') ?? '1') || 1
   const [query, setQuery] = useState(search)
@@ -22,10 +23,10 @@ export default function BookingsPage() {
     if (!api) return
     setData(null)
     api
-      .bookings({ status: status || undefined, search: search || undefined, page })
+      .bookings({ status: status || undefined, category: category || undefined, search: search || undefined, page })
       .then(setData)
       .catch((e) => setError(handleError(e)))
-  }, [api, status, search, page, handleError])
+  }, [api, status, category, search, page, handleError])
 
   const setParam = (k: string, v: string) => {
     const next = new URLSearchParams(params)
@@ -49,6 +50,17 @@ export default function BookingsPage() {
           {BOOKING_STATUSES.map((s) => (
             <option key={s} value={s}>
               {statusLabels[s]}
+            </option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="filter-category">
+          Type
+        </label>
+        <select id="filter-category" value={category} onChange={(e) => setParam('category', e.target.value)} className="field-input sm:w-56">
+          <option value="">All types</option>
+          {BOOKING_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {categoryLabels[c]}
             </option>
           ))}
         </select>
@@ -100,7 +112,10 @@ export default function BookingsPage() {
                     <Link to={`/admin/bookings/${b.id}`} className="font-extrabold text-navy-900 underline underline-offset-4">
                       {b.reference}
                     </Link>
-                    <span className="block text-xs text-ink-faint">{serviceTypes[b.serviceType as keyof typeof serviceTypes] ?? b.serviceType}</span>
+                    <span className="block text-xs text-ink-faint">
+                      {bookingTypes[b.bookingType as BookingType]?.label ?? b.bookingType}
+                      {b.tripDays > 1 ? ` · ${b.tripDays} days` : ''}
+                    </span>
                   </td>
                   <td className="block md:table-cell md:px-4 md:py-3">
                     {formatDateLong(b.pickupDate)}
@@ -112,7 +127,9 @@ export default function BookingsPage() {
                   </td>
                   <td className="block max-w-xs md:table-cell md:px-4 md:py-3">
                     <span className="line-clamp-1">{b.pickupAddress}</span>
-                    <span className="line-clamp-1 text-ink-soft">to {b.dropoffAddress}</span>
+                    <span className="line-clamp-1 text-ink-soft">
+                      {b.destinations.length ? `${b.destinations.length} destination${b.destinations.length === 1 ? '' : 's'}` : `to ${b.dropoffAddress}`}
+                    </span>
                   </td>
                   <td className="block py-1 md:table-cell md:px-4 md:py-3">
                     <StatusBadge status={b.status} />

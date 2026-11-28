@@ -1,4 +1,4 @@
-import { CalendarCheck, Inbox, LayoutDashboard, LogOut, Map, Settings, UserRound } from 'lucide-react'
+import { BadgeDollarSign, CalendarCheck, CalendarDays, CarFront, Compass, Inbox, LayoutDashboard, LogOut, Map, Settings, UserRound } from 'lucide-react'
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { Logo } from '../components/brand/Logo'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -8,6 +8,10 @@ import { AuthProvider, useAuth } from './auth'
 import AccountPage from './pages/AccountPage'
 import BookingDetailPage from './pages/BookingDetailPage'
 import BookingsPage from './pages/BookingsPage'
+import CalendarPage from './pages/CalendarPage'
+import ExperiencesAdminPage from './pages/ExperiencesAdminPage'
+import PricingPage from './pages/PricingPage'
+import VehiclePage from './pages/VehiclePage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import MessagesPage from './pages/MessagesPage'
@@ -41,7 +45,12 @@ export default function AdminApp() {
             <Route path="bookings" element={<BookingsPage />} />
             <Route path="bookings/:id" element={<BookingDetailPage />} />
             <Route path="messages" element={<MessagesPage />} />
-            <Route path="tours" element={<ToursAdminPage />} />
+            <Route path="calendar" element={<CalendarPage />} />
+            <Route path="destinations" element={<ToursAdminPage />} />
+            <Route path="tours" element={<Navigate to="/admin/destinations" replace />} />
+            <Route path="experiences" element={<ExperiencesAdminPage />} />
+            <Route path="pricing" element={<PricingPage />} />
+            <Route path="vehicle" element={<VehiclePage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="account" element={<AccountPage />} />
           </Route>
@@ -63,8 +72,12 @@ function RequireAuth() {
 const nav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
+  { to: '/admin/calendar', label: 'SUV calendar', icon: CalendarDays },
   { to: '/admin/messages', label: 'Messages', icon: Inbox },
-  { to: '/admin/tours', label: 'Tours', icon: Map },
+  { to: '/admin/destinations', label: 'Destinations', icon: Map },
+  { to: '/admin/experiences', label: 'Experiences', icon: Compass },
+  { to: '/admin/pricing', label: 'Pricing', icon: BadgeDollarSign },
+  { to: '/admin/vehicle', label: 'Vehicle & availability', icon: CarFront },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
   { to: '/admin/account', label: 'Account', icon: UserRound },
 ]

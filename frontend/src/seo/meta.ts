@@ -8,6 +8,7 @@ import type { SiteConfig } from '../config/site'
 import { defaultPolicies } from '../config/policies'
 import { airports } from '../content/airports'
 import { destinations, regionLabels } from '../content/destinations'
+import { experiences } from '../content/experiences'
 import { faqs } from '../content/faqs'
 import { photos, photoUrl } from '../content/images'
 import { services } from '../content/services'
@@ -38,7 +39,8 @@ export function localBusinessJsonLd(cfg: SiteConfig): JsonLd {
     slogan: cfg.tagline,
     url: `${cfg.url}/`,
     image: ogImage(photos.heroSkyline.src),
-    description: 'Private rides, airport transfers and sightseeing tours across New Jersey, New York City and nearby destinations, in SUVs and family vans.',
+    description:
+      'Local rides, private SUV tours, multi-day road trips and airport transfers from New Jersey, with one private SUV and a dedicated driver-host.',
     address: { '@type': 'PostalAddress', addressLocality: cfg.city, addressRegion: cfg.region, addressCountry: 'US' },
     areaServed: [
       { '@type': 'State', name: 'New Jersey' },
@@ -79,18 +81,18 @@ function staticPages(cfg: SiteConfig): PageMeta[] {
   return [
     {
       path: '/',
-      title: 'gojerzy | New Jersey Car Service, Airport Transfers & Private Tours',
+      title: 'gojerzy | Local Rides & Private SUV Tours in New Jersey',
       description:
-        'Private SUV and family van rides across New Jersey and New York: Newark, JFK and LaGuardia airport transfers, intercity trips and custom NYC sightseeing tours. Request your ride online.',
+        'Every ride, every adventure: affordable local rides in New Jersey, private SUV tours, NYC sightseeing, two- and three-day road trips and airport transfers — with your own driver-host.',
       image: hero,
       jsonLd: [localBusinessJsonLd(cfg)],
       priority: 1,
     },
     {
       path: '/services',
-      title: `Our Services — Airport, Local, Intercity & Family Rides | ${BRAND}`,
+      title: `Services — Local Rides, Private Tours & Airport Transfers | ${BRAND}`,
       description:
-        'Airport transfers, local rides, intercity trips, family and group transportation, hourly hire and event rides across New Jersey and New York City.',
+        'Local rides, private travel and tours, airport transfers, point-to-point and intercity rides and family trips in one private SUV from New Jersey.',
       image: ogImage(photos.openRoad.src),
       jsonLd: [
         breadcrumbs(cfg, [
@@ -102,23 +104,66 @@ function staticPages(cfg: SiteConfig): PageMeta[] {
     },
     {
       path: '/tours',
-      title: `Private Tours — NYC Sightseeing & New Jersey Day Trips | ${BRAND}`,
+      title: `Private SUV Tours from New Jersey — Day Trips & Road Trips | ${BRAND}`,
       description:
-        'Private sightseeing tours of New York City and New Jersey — Manhattan, the Statue of Liberty, Central Park, Princeton, Atlantic City — plus day trips to Philadelphia, Washington, DC and Niagara Falls.',
-      image: ogImage(photos.statueOfLiberty.src),
+        'Private SUV tours with a driver-host: New Jersey day trips, private NYC tours from New Jersey, two-day and three-day road trips and custom multi-day journeys. Request a custom quote.',
+      image: ogImage(photos.sunsetDrive.src),
       jsonLd: [
         breadcrumbs(cfg, [
           { name: 'Home', path: '/' },
-          { name: 'Tours', path: '/tours' },
+          { name: 'Private travel & tours', path: '/tours' },
         ]),
       ],
       priority: 0.9,
     },
     {
-      path: '/book',
-      title: `Book Your Ride | ${BRAND}`,
+      path: '/local-rides',
+      title: `Local Rides in New Jersey — Private SUV Rides | ${BRAND}`,
       description:
-        'Request a private ride, airport transfer or tour in New Jersey and New York. Send your request online, on WhatsApp or by phone — we confirm availability and fare.',
+        'Affordable private local rides in New Jersey: Jersey City, Hoboken, Newark and nearby towns. Shopping, appointments, stations and city-to-city rides by request. Request your fare.',
+      image: ogImage(photos.jerseyCity.src),
+      jsonLd: [
+        serviceLd(cfg, 'Local rides', 'Private local rides and quick trips in a private SUV, by request.', '/local-rides', 'Local private transportation'),
+        breadcrumbs(cfg, [
+          { name: 'Home', path: '/' },
+          { name: 'Local rides', path: '/local-rides' },
+        ]),
+      ],
+      priority: 0.9,
+    },
+    {
+      path: '/plan-your-trip',
+      title: `Plan Your Trip — Personalized NJ & NY Itinerary | ${BRAND}`,
+      description:
+        'Build a personalized New York and New Jersey travel itinerary: choose destinations, days and pace, rearrange stops, see them on a map and send the plan for a custom quote.',
+      image: ogImage(photos.openRoad.src),
+      jsonLd: [
+        breadcrumbs(cfg, [
+          { name: 'Home', path: '/' },
+          { name: 'Plan your trip', path: '/plan-your-trip' },
+        ]),
+      ],
+      priority: 0.9,
+    },
+    {
+      path: '/destinations',
+      title: `Destination Guide — Day Trips from New Jersey | ${BRAND}`,
+      description:
+        'Where to go from New Jersey: NYC sights, the Jersey Shore, the Hudson Valley, the Poconos, Philadelphia, Washington DC and Niagara Falls — why to go, when to go and what to combine.',
+      image: ogImage(photos.statueOfLiberty.src),
+      jsonLd: [
+        breadcrumbs(cfg, [
+          { name: 'Home', path: '/' },
+          { name: 'Destinations', path: '/destinations' },
+        ]),
+      ],
+      priority: 0.8,
+    },
+    {
+      path: '/book',
+      title: `Book a Private SUV Experience | ${BRAND}`,
+      description:
+        'Request a private day trip, two- or three-day tour, custom multi-day journey, airport transfer or point-to-point ride. We confirm availability and your price before anything is booked.',
       image: hero,
       jsonLd: [],
       priority: 0.9,
@@ -126,7 +171,7 @@ function staticPages(cfg: SiteConfig): PageMeta[] {
     {
       path: '/about',
       title: `About Us | ${BRAND}`,
-      description: `${BRAND} is a private ride and tour service based in ${cfg.city}, ${cfg.region}, focused on comfortable, personal travel for families, visitors and business travelers.`,
+      description: `${BRAND} is one private SUV and a dedicated driver-host based in ${cfg.city}, ${cfg.region} — local rides and personal travel experiences for families, visitors and locals.`,
       image: ogImage(photos.jerseyCity.src),
       jsonLd: [],
       priority: 0.6,
@@ -142,7 +187,7 @@ function staticPages(cfg: SiteConfig): PageMeta[] {
     {
       path: '/faq',
       title: `Frequently Asked Questions | ${BRAND}`,
-      description: 'Answers about airport pickups, flight delays, luggage, family travel, booking changes, payment and private tours with gojerzy.',
+      description: 'Answers about local rides, private trips, multi-day journeys, airport pickups, luggage, booking changes and payment with gojerzy.',
       image: hero,
       jsonLd: [
         {
@@ -178,21 +223,24 @@ function staticPages(cfg: SiteConfig): PageMeta[] {
 }
 
 function servicePages(cfg: SiteConfig): PageMeta[] {
-  return services.map((s) => ({
-    path: `/services/${s.slug}`,
-    title: s.seo.title,
-    description: s.seo.description,
-    image: ogImage(s.photo.src),
-    jsonLd: [
-      serviceLd(cfg, s.name, s.summary, `/services/${s.slug}`, s.name),
-      breadcrumbs(cfg, [
-        { name: 'Home', path: '/' },
-        { name: 'Services', path: '/services' },
-        { name: s.name, path: `/services/${s.slug}` },
-      ]),
-    ],
-    priority: 0.8,
-  }))
+  // Services with their own dedicated page redirect there, so they are not separate pages.
+  return services
+    .filter((s) => !s.redirectTo)
+    .map((s) => ({
+      path: `/services/${s.slug}`,
+      title: s.seo.title,
+      description: s.seo.description,
+      image: ogImage(s.photo.src),
+      jsonLd: [
+        serviceLd(cfg, s.name, s.summary, `/services/${s.slug}`, s.name),
+        breadcrumbs(cfg, [
+          { name: 'Home', path: '/' },
+          { name: 'Services', path: '/services' },
+          { name: s.name, path: `/services/${s.slug}` },
+        ]),
+      ],
+      priority: 0.8,
+    }))
 }
 
 function airportPages(cfg: SiteConfig): PageMeta[] {
@@ -214,34 +262,84 @@ function airportPages(cfg: SiteConfig): PageMeta[] {
 }
 
 function destinationPages(cfg: SiteConfig): PageMeta[] {
-  return destinations.map((d) => ({
-    path: `/tours/${d.slug}`,
-    title: `${d.name} Private Tour from New Jersey | ${BRAND}`,
-    description: `${d.summary} Private transportation from New Jersey and NYC — suggested ${d.suggestedDuration.toLowerCase()}. Request a custom ${d.name} tour.`,
-    image: ogImage(d.photo.src),
-    jsonLd: [
-      {
-        '@context': 'https://schema.org',
-        '@type': 'TouristTrip',
-        name: `${d.name} private tour`,
-        description: d.summary,
-        touristType: ['Families', 'Visitors', 'Groups'],
-        provider: { '@id': `${cfg.url}/#business` },
-        itinerary: { '@type': 'Place', name: d.name },
-      },
-      breadcrumbs(cfg, [
-        { name: 'Home', path: '/' },
-        { name: 'Tours', path: '/tours' },
-        { name: regionLabels[d.region], path: '/tours' },
-        { name: d.name, path: `/tours/${d.slug}` },
-      ]),
-    ],
-    priority: 0.7,
-  }))
+  return destinations.map((d) => {
+    const place: JsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'TouristDestination',
+      name: d.name,
+      description: d.whyVisit || d.summary,
+      ...(d.location ? { address: d.location } : {}),
+      ...(d.lat !== null && d.lng !== null ? { geo: { '@type': 'GeoCoordinates', latitude: d.lat, longitude: d.lng } } : {}),
+      ...(d.officialUrl ? { sameAs: d.officialUrl } : {}),
+      ...(d.photo ? { image: ogImage(d.photo.src) } : {}),
+    }
+    return {
+      path: `/tours/${d.slug}`,
+      title: `${d.name} Private Trip from New Jersey | ${BRAND}`,
+      description:
+        `${d.summary} Why go, best time to visit and what to combine — plus a private SUV and driver-host from New Jersey. Suggested ${d.suggestedDuration.toLowerCase()}.`.slice(
+          0,
+          300,
+        ),
+      image: ogImage((d.photo ?? photos.openRoad).src),
+      jsonLd: [
+        place,
+        {
+          '@context': 'https://schema.org',
+          '@type': 'TouristTrip',
+          name: `${d.name} private trip`,
+          description: d.summary,
+          touristType: ['Families', 'Visitors', 'Couples', 'Friends'],
+          provider: { '@id': `${cfg.url}/#business` },
+          itinerary: { '@type': 'Place', name: d.name },
+        },
+        breadcrumbs(cfg, [
+          { name: 'Home', path: '/' },
+          { name: 'Destinations', path: '/destinations' },
+          { name: regionLabels[d.region], path: `/destinations?region=${d.region}` },
+          { name: d.name, path: `/tours/${d.slug}` },
+        ]),
+      ],
+      priority: 0.7,
+    }
+  })
+}
+
+function experiencePages(cfg: SiteConfig): PageMeta[] {
+  const bySlug = new Map(destinations.map((d) => [d.slug, d]))
+  return experiences.map((e) => {
+    const photo = bySlug.get(e.photoFrom)?.photo ?? photos.openRoad
+    const stops = e.days.flatMap((d) => d.stops).filter((s) => s.destinationSlug)
+    return {
+      path: `/experiences/${e.slug}`,
+      title: `${e.name}: Private ${e.minDays > 1 ? `${e.minDays}-Day` : 'Day'} Trip from NJ | ${BRAND}`,
+      description: `${e.lengthLabel}. ${e.summary} A private SUV and driver-host, planned around you. Request a custom quote.`.slice(0, 300),
+      image: ogImage(photo.src),
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'TouristTrip',
+          name: e.name,
+          description: e.summary,
+          provider: { '@id': `${cfg.url}/#business` },
+          itinerary: {
+            '@type': 'ItemList',
+            itemListElement: stops.map((s, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'Place', name: s.name } })),
+          },
+        },
+        breadcrumbs(cfg, [
+          { name: 'Home', path: '/' },
+          { name: 'Private travel & tours', path: '/tours' },
+          { name: e.name, path: `/experiences/${e.slug}` },
+        ]),
+      ],
+      priority: 0.8,
+    }
+  })
 }
 
 export function allPages(cfg: SiteConfig): PageMeta[] {
-  return [...staticPages(cfg), ...servicePages(cfg), ...airportPages(cfg), ...destinationPages(cfg)]
+  return [...staticPages(cfg), ...servicePages(cfg), ...airportPages(cfg), ...destinationPages(cfg), ...experiencePages(cfg)]
 }
 
 export function getPageMeta(cfg: SiteConfig, path: string): PageMeta {

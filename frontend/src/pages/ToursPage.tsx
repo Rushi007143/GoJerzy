@@ -1,83 +1,192 @@
-import { useSearchParams } from 'react-router-dom'
-import { regionLabels, type Region } from '../content/destinations'
+import { BedDouble, CalendarDays, CarFront, Check, Map, Plane, Route, Sun, X } from 'lucide-react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { photos } from '../content/images'
+import { ContactButtons } from '../components/layout/ContactLinks'
+import { ExperienceCard } from '../components/travel/ExperienceCard'
 import { ButtonLink } from '../components/ui/Button'
 import { DestinationCard } from '../components/ui/DestinationCard'
 import { PageHero } from '../components/ui/PageHero'
-import { Section } from '../components/ui/Section'
+import { Section, SectionHeading } from '../components/ui/Section'
 import { useSiteSettings } from '../hooks/SiteSettings'
 import { usePageMeta } from '../hooks/usePageMeta'
-import { cn } from '../lib/cn'
+import { bookingTypes, primaryBookingTypes, type BookingType } from '../lib/booking'
+import { formatPrice } from '../lib/tours'
 
-const filters: { id: Region | 'all'; label: string }[] = [
-  { id: 'all', label: 'All destinations' },
-  { id: 'new-york', label: regionLabels['new-york'] },
-  { id: 'new-jersey', label: regionLabels['new-jersey'] },
-  { id: 'long-distance', label: regionLabels['long-distance'] },
-]
+const TYPE_ICON: Record<BookingType, typeof Sun> = {
+  day_trip: Sun,
+  two_day: CalendarDays,
+  three_day: Route,
+  multi_day: BedDouble,
+  airport_transfer: Plane,
+  point_to_point: CarFront,
+  local_ride: CarFront,
+  custom_itinerary: Map,
+}
 
 export default function ToursPage() {
   usePageMeta()
-  const { destinations } = useSiteSettings()
-  const [params, setParams] = useSearchParams()
-  const active = (filters.find((f) => f.id === params.get('region'))?.id ?? 'all') as Region | 'all'
-  const shown = active === 'all' ? destinations : destinations.filter((d) => d.region === active)
+  const [params] = useSearchParams()
+  const { experiences, destinations, pricing } = useSiteSettings()
+  // The old /tours?region=… destination filter now lives on /destinations.
+  const region = params.get('region')
+  if (region) return <Navigate to={`/destinations?region=${encodeURIComponent(region)}`} replace />
+
+  const prices = pricing.tours
+  const priceFor: Partial<Record<BookingType, number | null>> = prices
+    ? {
+        day_trip: prices.fullDayCents ?? prices.halfDayCents,
+        two_day: prices.twoDayCents,
+        three_day: prices.threeDayCents,
+        airport_transfer: prices.airportTransferFromCents,
+        point_to_point: prices.pointToPointFromCents,
+      }
+    : {}
+  const featuredDestinations = destinations.filter((d) => d.featured).slice(0, 6)
 
   return (
     <>
       <PageHero
-        photo={photos.statueOfLiberty}
-        crumbs={[{ label: 'Home', to: '/' }, { label: 'Tours' }]}
-        title="Private tours & destinations"
-        intro="Explore New York City and New Jersey — or go further to Philadelphia, Washington, DC and Niagara Falls — with your own vehicle and driver."
+        photo={photos.sunsetDrive}
+        crumbs={[{ label: 'Home', to: '/' }, { label: 'Private travel & tours' }]}
+        title="Private travel & tours"
+        intro="Discover more. We plan. You explore. Your own SUV, a dedicated driver-host and a plan built around you — from a half day in the city to a road trip to Niagara Falls."
       >
-        <ButtonLink to="/book?service=private_tour" size="lg">
-          Request a custom tour
-        </ButtonLink>
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink to="/plan-your-trip" size="lg">
+            Plan Your Journey
+          </ButtonLink>
+          <ButtonLink to="/book" size="lg" variant="outline-light">
+            Book a Private SUV Experience
+          </ButtonLink>
+        </div>
       </PageHero>
 
-      <Section>
-        <div role="group" aria-label="Filter destinations by region" className="-mx-5 mb-10 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-          {filters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={active === f.id}
-              onClick={() => setParams(f.id === 'all' ? {} : { region: f.id }, { replace: true, preventScrollReset: true })}
-              className={cn(
-                'h-11 shrink-0 rounded-full px-5 text-sm font-extrabold transition-colors',
-                active === f.id ? 'bg-navy-900 text-white' : 'bg-pavement text-navy-900 hover:bg-sky-100',
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <p className="sr-only" aria-live="polite">
-          Showing {shown.length} destinations
-        </p>
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((d) => (
-            <li key={d.slug} className="flex">
-              <DestinationCard destination={d} headingLevel="h2" />
-            </li>
-          ))}
-          <li className="flex">
-            <article className="flex w-full flex-col justify-between rounded-[var(--radius-card)] bg-navy-900 p-6 text-white sm:p-8">
-              <div>
-                <h2 className="text-2xl text-white">Somewhere else in mind?</h2>
-                <p className="mt-3 text-sky-100/85">
-                  Outlet shopping, a family visit, a wedding venue, a stadium or a string of stops — tell us your plan and we’ll put together a private tour
-                  around it.
-                </p>
-              </div>
-              <div className="pt-6">
-                <ButtonLink to="/book?service=private_tour">Request a custom tour</ButtonLink>
-              </div>
-            </article>
-          </li>
+      <Section labelledBy="options-title">
+        <SectionHeading
+          id="options-title"
+          title="Choose how you’d like to travel"
+          intro="Every option is private — just you, your group and your driver-host."
+        />
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {primaryBookingTypes.map((t) => {
+            const Icon = TYPE_ICON[t]
+            const cents = priceFor[t]
+            return (
+              <li key={t}>
+                <Link
+                  to={`/book?type=${t}`}
+                  className="group flex h-full flex-col rounded-[var(--radius-card)] p-6 ring-1 ring-line transition-shadow hover:shadow-card hover:ring-navy-600/40"
+                >
+                  <Icon className="h-7 w-7 text-sky-700" aria-hidden="true" />
+                  <span className="mt-3 text-xl font-black group-hover:underline group-hover:underline-offset-4">{bookingTypes[t].label}</span>
+                  <span className="mt-1 text-ink-soft">{bookingTypes[t].description}</span>
+                  <span className="mt-auto pt-4 text-sm font-extrabold text-navy-900">{cents ? `From ${formatPrice(cents)}` : 'Request a Custom Quote'}</span>
+                </Link>
+              </li>
+            )
+          })}
         </ul>
       </Section>
+
+      <Section tone="pavement" labelledBy="exp-title">
+        <SectionHeading id="exp-title" title="Ready-made experiences" intro="Starting points you can book as they are or change stop by stop." />
+        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {experiences.map((e) => (
+            <li key={e.slug} className="flex">
+              <ExperienceCard experience={e} headingLevel="h3" />
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section labelledBy="multi-title">
+        <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <h2 id="multi-title" className="text-3xl sm:text-4xl">
+              How multi-day trips work
+            </h2>
+            <ul className="mt-6 space-y-3 text-ink-soft">
+              <li>
+                <strong className="text-navy-900">Vehicle and driver.</strong> The same SUV and driver-host stay with your trip from start to finish.
+              </li>
+              <li>
+                <strong className="text-navy-900">Driver rest.</strong> We keep daily driving to reasonable hours with proper rest overnight. We don’t offer
+                unlimited driving or round-the-clock availability.
+              </li>
+              <li>
+                <strong className="text-navy-900">Overnight stays.</strong> Your driver’s overnight arrangements are agreed with you and shown in your quote.
+                Your own accommodation is arranged by you unless we agree otherwise.
+              </li>
+              <li>
+                <strong className="text-navy-900">Extra costs.</strong> Parking, tolls, attraction tickets and meals are listed separately in your quote.
+              </li>
+              <li>
+                <strong className="text-navy-900">Pricing.</strong> Every trip is priced individually. A request isn’t a booking — your trip is confirmed once
+                we agree the plan and the quote with you.
+              </li>
+            </ul>
+          </div>
+          <div className="rounded-[var(--radius-card)] bg-pavement p-6 sm:p-8">
+            <h3 className="text-2xl">Request a Custom Quote</h3>
+            <p className="mt-2 text-ink-soft">
+              {pricing.customNote || prices?.customNote || 'Send us your plan and we’ll reply with a personalized quote that lists exactly what’s included.'}
+            </p>
+            {(pricing.inclusions.length > 0 || pricing.exclusions.length > 0) && (
+              <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                {pricing.inclusions.length > 0 && (
+                  <div>
+                    <h4 className="font-extrabold">Usually included</h4>
+                    <ul className="mt-2 space-y-1.5 text-sm">
+                      {pricing.inclusions.map((x) => (
+                        <li key={x} className="flex gap-2">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" /> {x}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {pricing.exclusions.length > 0 && (
+                  <div>
+                    <h4 className="font-extrabold">Not included</h4>
+                    <ul className="mt-2 space-y-1.5 text-sm">
+                      {pricing.exclusions.map((x) => (
+                        <li key={x} className="flex gap-2">
+                          <X className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" /> {x}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="mt-6 flex flex-wrap gap-3">
+              <ButtonLink to="/plan-your-trip">Plan Your Journey</ButtonLink>
+              <ContactButtons className="contents" whatsappText="Hello gojerzy! I’d like a quote for a private trip." />
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      {featuredDestinations.length > 0 && (
+        <Section tone="pavement" labelledBy="dest-title">
+          <SectionHeading
+            id="dest-title"
+            title="Popular destinations"
+            action={
+              <ButtonLink to="/destinations" variant="outline">
+                Full destination guide
+              </ButtonLink>
+            }
+          />
+          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {featuredDestinations.map((d) => (
+              <li key={d.slug} className="flex">
+                <DestinationCard destination={d} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
     </>
   )
 }

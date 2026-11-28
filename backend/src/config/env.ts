@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { z } from 'zod'
 
 const bool = z
@@ -31,6 +32,8 @@ const schema = z.object({
     .optional()
     .transform((v) => v === undefined || v === '' || v === 'true' || v === '1'),
   SITE_URL: z.string().default('http://localhost:5173'),
+  UPLOAD_DIR: z.string().default('uploads'),
+  PUBLIC_API_URL: optional,
 })
 
 export type Config = ReturnType<typeof loadConfig>
@@ -61,6 +64,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     notifyEmail: c.BUSINESS_NOTIFY_EMAIL,
     sendCustomerAck: c.SEND_CUSTOMER_ACK,
     siteUrl: c.SITE_URL.replace(/\/+$/, ''),
+    uploadDir: path.resolve(c.UPLOAD_DIR),
+    publicApiUrl: c.PUBLIC_API_URL?.replace(/\/+$/, '').replace(/\/api$/, ''),
   }
 }
 

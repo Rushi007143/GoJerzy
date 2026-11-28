@@ -27,7 +27,7 @@ interface PlacesLibrary {
   }
 }
 interface GoogleMapsGlobal {
-  maps: { importLibrary(name: 'places'): Promise<PlacesLibrary> }
+  maps: { importLibrary(name: string): Promise<unknown> }
 }
 
 declare global {
@@ -39,12 +39,13 @@ declare global {
 
 export const placesEnabled = Boolean(site.googleMapsKey)
 
-let loader: Promise<PlacesLibrary> | null = null
+let scriptLoader: Promise<void> | null = null
 
-export function loadPlaces(): Promise<PlacesLibrary> {
+/** Loads the Maps JavaScript API once (only when a key is configured). */
+function loadScript(): Promise<void> {
   if (!placesEnabled) return Promise.reject(new Error('Google Maps key not configured'))
-  if (loader) return loader
-  loader = new Promise<void>((resolve, reject) => {
+  if (scriptLoader) return scriptLoader
+  scriptLoader = new Promise<void>((resolve, reject) => {
     if (window.google?.maps?.importLibrary) return resolve()
     window.__gjMapsReady = () => resolve()
     const script = document.createElement('script')
@@ -53,14 +54,20 @@ export function loadPlaces(): Promise<PlacesLibrary> {
     script.async = true
     script.onerror = () => reject(new Error('Google Maps failed to load'))
     document.head.appendChild(script)
+  }).catch((err) => {
+    scriptLoader = null
+    throw err
   })
-    .then(() => window.google!.maps.importLibrary('places'))
-    .catch((err) => {
-      loader = null
-      throw err
-    })
-  return loader
+  return scriptLoader
 }
+
+/** Imports one Maps JavaScript API library ("places", "routes", "maps", "marker"…). */
+export async function loadMapsLibrary<T>(name: string): Promise<T> {
+  await loadScript()
+  return (await window.google!.maps.importLibrary(name)) as T
+}
+
+export const loadPlaces = () => loadMapsLibrary<PlacesLibrary>('places')
 
 // Bias results toward the Jersey City / NYC area (Places allows up to 50 km).
 const AREA_BIAS = { center: { lat: 40.7178, lng: -74.0431 }, radius: 50000 }

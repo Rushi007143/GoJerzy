@@ -9,11 +9,11 @@ import { ButtonLink } from '../ui/Button'
 import { ContactButtons } from './ContactLinks'
 
 export const navItems = [
-  { to: '/services', label: 'Services' },
-  { to: '/services/airport-transfers', label: 'Airport transfers' },
-  { to: '/tours', label: 'Tours' },
-  { to: '/about', label: 'About' },
-  { to: '/faq', label: 'FAQ' },
+  { to: '/local-rides', label: 'Local rides' },
+  { to: '/tours', label: 'Private tours' },
+  { to: '/plan-your-trip', label: 'Plan your trip' },
+  { to: '/destinations', label: 'Destinations' },
+  { to: '/services/airport-transfers', label: 'Airports' },
   { to: '/contact', label: 'Contact' },
 ]
 
@@ -91,7 +91,7 @@ export function Header() {
           {/* Phones use the bottom action bar instead */}
           <span className="hidden sm:block">
             <ButtonLink to="/book" size="sm">
-              Book your ride
+              Book now
             </ButtonLink>
           </span>
           <button
@@ -114,7 +114,7 @@ export function Header() {
       <div id="mobile-menu" hidden={!open} className="fixed inset-0 z-40 overflow-y-auto bg-navy-950 px-5 pb-10 pt-24 text-white lg:hidden">
         <nav aria-label="Mobile">
           <ul className="divide-y divide-white/10 border-y border-white/10">
-            {[{ to: '/', label: 'Home' }, ...navItems].map((item) => (
+            {[{ to: '/', label: 'Home' }, ...navItems, { to: '/about', label: 'About' }, { to: '/faq', label: 'FAQ' }].map((item) => (
               <li key={item.to}>
                 <NavLink to={item.to} end className="flex items-center justify-between py-4 text-2xl font-extrabold tracking-tight">
                   {item.label}
@@ -124,8 +124,11 @@ export function Header() {
           </ul>
         </nav>
         <div className="mt-8 grid gap-3">
-          <ButtonLink to="/book" size="lg">
-            Book your ride
+          <ButtonLink to="/local-rides" size="lg">
+            Book a Quick Ride
+          </ButtonLink>
+          <ButtonLink to="/plan-your-trip" size="lg" variant="outline-light">
+            Plan Your Journey
           </ButtonLink>
           <ContactButtons size="lg" callVariant="outline-light" className="grid gap-3" showNumber />
         </div>

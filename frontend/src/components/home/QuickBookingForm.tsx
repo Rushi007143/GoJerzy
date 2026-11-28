@@ -5,7 +5,7 @@ import { AddressInput } from '../booking/AddressInput'
 import { EndPin, RouteConnector, StartDot } from '../brand/RouteLine'
 import { Button } from '../ui/Button'
 
-/** Hero booking card: pickup → destination, date and time, then on to the full form. */
+/** Quick local-ride card: pickup → drop-off, date and time, then on to the local ride request form. */
 export function QuickBookingForm() {
   const navigate = useNavigate()
   const [pickup, setPickup] = useState({ address: '', placeId: '' })
@@ -23,14 +23,14 @@ export function QuickBookingForm() {
     if (dropoff.placeId) params.set('dropoffPlace', dropoff.placeId)
     if (date) params.set('date', date)
     if (time) params.set('time', time)
-    navigate(`/book${params.size ? `?${params.toString()}` : ''}`)
+    navigate(`/local-rides${params.size ? `?${params.toString()}` : ''}#request`)
   }
 
   return (
     <form onSubmit={submit} aria-labelledby="quick-book-title" className="rounded-[1.5rem] bg-white p-5 text-ink shadow-lift sm:p-7">
-      <h2 id="quick-book-title" className="text-xl">
+      <h3 id="quick-book-title" className="text-xl">
         Where are you headed?
-      </h2>
+      </h3>
       <p className="mt-1 text-sm text-ink-soft">Start here — you’ll add passengers and contact details next.</p>
 
       <div className="mt-5 grid grid-cols-[1.25rem_1fr] gap-x-3">
@@ -49,7 +49,7 @@ export function QuickBookingForm() {
           />
           <AddressInput
             id="quick-dropoff"
-            label="Destination"
+            label="Drop-off"
             placeholder="Where to?"
             value={dropoff.address}
             onChange={(address, placeId) => setDropoff({ address, placeId })}
@@ -73,7 +73,7 @@ export function QuickBookingForm() {
       </div>
 
       <Button type="submit" size="lg" className="mt-5 w-full">
-        Continue booking
+        Book a Quick Ride
       </Button>
     </form>
   )
